@@ -1,17 +1,14 @@
 package com.payora.backend.user;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import com.payora.backend.common.JsonResponse;
-import com.payora.backend.user.dto.LoginRequest;
-import com.payora.backend.user.dto.SignupRequest;
+import com.payora.backend.security.jwt.AuthenticatedUser;
 import com.payora.backend.user.dto.UserResponseDto;
-import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/v1/auth")
-@CrossOrigin(origins = "*")
+@RequestMapping("/api/v1/user")
 public class UserController {
 
     private final UserService service;
@@ -20,20 +17,8 @@ public class UserController {
         this.service = u;
     }
 
-    @PostMapping("/signup")
-    @ResponseStatus(HttpStatus.CREATED)
-    public JsonResponse<UserResponseDto> signup(@Valid @RequestBody SignupRequest dto) {
-
-        UserResponseDto user = service.createUser(dto);
-
-        return JsonResponse.success(user);
-    }
-
-    @PostMapping("/login")
-    public JsonResponse<UserResponseDto> login(@Valid @RequestBody LoginRequest dto) {
-
-        UserResponseDto user = service.loginUser(dto);
-
-        return JsonResponse.success(user);
+    @GetMapping("/me")
+    public JsonResponse<UserResponseDto> me(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return JsonResponse.success(service.getById(principal.id()));
     }
 }

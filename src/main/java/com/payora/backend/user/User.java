@@ -1,6 +1,7 @@
 package com.payora.backend.user;
 
 import java.time.Instant;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -10,6 +11,10 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'USER'")
+    private Role role = Role.USER;
 
     @Column
     private String fullname;
@@ -36,6 +41,7 @@ public class User {
         this.fullname = fn;
         this.email = em;
         this.password = ps;
+        this.role = Role.USER;
     }
 
     @PrePersist
@@ -55,6 +61,14 @@ public class User {
 
     public void setId(Integer id) {
         this.id = id;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
     }
 
     public String getFullname() {
