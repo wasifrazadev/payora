@@ -13,6 +13,7 @@ import com.payora.backend.security.jwt.AuthenticatedUser;
 import com.payora.backend.security.jwt.JwtService;
 import com.payora.backend.security.jwt.TokenType;
 import com.payora.backend.user.User;
+import com.payora.backend.user.UserMapper;
 import com.payora.backend.user.UserRepository;
 import com.payora.backend.user.dto.UserResponseDto;
 
@@ -22,11 +23,13 @@ public class AuthService {
     private final UserRepository repository;
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
+    private final UserMapper mapper;
 
-    public AuthService(UserRepository r, PasswordEncoder e, JwtService j) {
+    public AuthService(UserRepository r, PasswordEncoder e, JwtService j, UserMapper m) {
         this.repository = r;
         this.encoder = e;
         this.jwtService = j;
+        this.mapper = m;
     }
 
     public UserResponseDto createUser(SignupRequest dto) {
@@ -39,7 +42,7 @@ public class AuthService {
 
         User user = new User(dto.fullname(), email, encoder.encode(dto.password()));
 
-        return UserResponseDto.from(repository.save(user));
+        return mapper.toDto(repository.save(user));
     }
 
     public AuthResponse loginUser(LoginRequest dto) {
@@ -73,7 +76,7 @@ public class AuthService {
                 : jwtService.generateRefreshToken(user);
 
         return new AuthResponse(
-                UserResponseDto.from(user),
+                mapper.toDto(user),
                 jwtService.generateAccessToken(user),
                 refreshToken,
                 "Bearer",

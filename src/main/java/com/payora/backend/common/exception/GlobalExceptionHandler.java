@@ -23,6 +23,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -155,6 +156,11 @@ public class GlobalExceptionHandler {
                 HttpStatusCode status = ex.getStatusCode();
                 String message = ex.getReason() != null ? ex.getReason() : "Request failed";
                 return build(status, "HTTP_" + status.value(), message, null, ex);
+        }
+
+        @ExceptionHandler(MaxUploadSizeExceededException.class)
+        public ResponseEntity<JsonResponse<ErrorData>> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        return build(ErrorCode.FILE_TOO_LARGE, ErrorCode.FILE_TOO_LARGE.getDefaultMessage(), null, ex);
         }
 
         // General Error Handling

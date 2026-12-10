@@ -1,23 +1,80 @@
 package com.payora.backend.user;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.payora.backend.common.ErrorCode;
 import com.payora.backend.common.exception.AppException;
+import com.payora.backend.storage.FileCategory;
+import com.payora.backend.storage.FileStorageService;
+import com.payora.backend.storage.StoredFile;
+import com.payora.backend.user.dto.ChangePasswordRequest;
+import com.payora.backend.user.dto.UpdateProfileRequest;
 import com.payora.backend.user.dto.UserResponseDto;
 
 @Service
 public class UserService {
 
         private final UserRepository repository;
+        private final PasswordEncoder encoder;
+        private final FileStorageService fileStorage;
+        private final UserMapper mapper;
 
-        public UserService(UserRepository r) {
-                this.repository = r;
+        public UserService(UserRepository repo, PasswordEncoder encoder, FileStorageService fst, UserMapper map) {
+                this.repository = repo;
+                this.encoder = encoder;
+                this.fileStorage = fst;
+                this.mapper = map;
+        }
+
+        private User findUser(Integer id) {
+                return repository.findById(id)
+                                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         }
 
         public UserResponseDto getById(Integer id) {
-                return repository.findById(id)
-                        .map(UserResponseDto::from)
-                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                return mapper.toDto(findUser(id));
+        }
+
+        public UserResponseDto updateProfile(Integer id, UpdateProfileRequest dto) {
+                User user = findUser(id);
+                user.setFullname(dto.fullname().trim());
+
+                StoredFile newFile = null;
+                String oldAvatar = null;
+
+                if (dto.file() != null && !dto.file().isEmpty()) {
+                        newFile = fileStorage.save(dto.file(), FileCategory.AVATAR);
+                        oldAvatar = user.getAvatar();
+                        user.setAvatar(newFile.path());
+                }
+
+                User saved;
+                try {
+                        saved = repository.save(user);
+                } catch (RuntimeException e) {
+                        if (newFile != null) {
+                                fileStorage.delete(newFile.path());
+                        }
+                        throw e;
+                }
+
+                fileStorage.delete(oldAvatar);
+                return mapper.toDto(saved);
+        }
+
+        public void changePassword(Integer id, ChangePasswordRequest dto) {
+                User user = findUser(id);
+
+                if (!encoder.matches(dto.currentPassword(), user.getPassword())) {
+                        throw new AppException(ErrorCode.INVALID_CURRENT_PASSWORD);
+                }
+
+                if (dto.currentPassword().equals(dto.newPassword())) {
+                        throw new AppException(ErrorCode.PASSWORD_SAME_AS_OLD);
+                }
+
+                user.setPassword(encoder.encode(dto.newPassword()));
+                repository.save(user);
         }
 }

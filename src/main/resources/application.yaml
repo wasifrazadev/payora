@@ -17,7 +17,11 @@ spring:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
   config:
     import: optional:file:.env[.properties]
-
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 100MB
+        
 app:
   jwt:
     secret: ${JWT_SECRET}
@@ -28,3 +32,6 @@ app:
    allowed-origins: ${CORS_ALLOWED_ORIGINS}
   error:
     include-stacktrace: true
+  storage:
+    upload-dir: ${UPLOAD_DIR:uploads}
+    public-url: ${PUBLIC_URL}
