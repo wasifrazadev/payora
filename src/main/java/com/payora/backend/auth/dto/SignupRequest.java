@@ -2,12 +2,21 @@ package com.payora.backend.auth.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record SignupRequest(
     @NotEmpty 
     @Size(min = 3, max = 50, message = "Full name must be between 3 and 50 characters") 
     String fullname,
+
+    @NotEmpty 
+    @Size(min = 3, max = 50, message = "User name must be between 3 and 50 characters") 
+    @Pattern(
+        regexp = "^[a-zA-Z][a-zA-Z0-9_.]*$",
+        message = "Username can only contain letters, numbers, dots and underscores, and must start with a letter"
+    )
+    String username,
 
     @Email 
     @NotEmpty 

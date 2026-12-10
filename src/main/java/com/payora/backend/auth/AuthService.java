@@ -35,12 +35,17 @@ public class AuthService {
     public UserResponseDto createUser(SignupRequest dto) {
 
         String email = dto.email().trim().toLowerCase();
+        String username = dto.username().trim().toLowerCase();
 
         if (repository.findByEmail(email).isPresent()) {
             throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
 
-        User user = new User(dto.fullname(), email, encoder.encode(dto.password()));
+        if (repository.findByUsername(username).isPresent()) {
+            throw new AppException(ErrorCode.DUPLICATE_RESOURCE, "Username already exists!");
+        }
+
+        User user = new User(dto.fullname(), username, email, encoder.encode(dto.password()));
 
         return mapper.toDto(repository.save(user));
     }

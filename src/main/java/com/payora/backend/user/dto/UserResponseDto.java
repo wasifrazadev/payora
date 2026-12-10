@@ -8,6 +8,7 @@ public record UserResponseDto(
         Integer id,
         Role role,
         String fullname,
+        String username,
         String email,
         String avatar,
         Instant createdAt

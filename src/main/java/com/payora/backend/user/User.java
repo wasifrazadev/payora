@@ -20,6 +20,9 @@ public class User {
     private String fullname;
 
     @Column(nullable = false, unique = true)
+    private String username;
+
+    @Column(nullable = false, unique = true)
     private String email;
 
     @Column(nullable = false)
@@ -37,8 +40,9 @@ public class User {
     public User() {
     }
 
-    public User(String fn, String em, String ps) {
+    public User(String fn, String un, String em, String ps) {
         this.fullname = fn;
+        this.username = un;
         this.email = em;
         this.password = ps;
         this.role = Role.USER;
@@ -77,6 +81,14 @@ public class User {
 
     public void setFullname(String fn) {
         this.fullname = fn;
+    }
+
+    public String getUsername() {
+        return this.username;
+    }
+
+    public void setUsername(String un) {
+        this.username = un;
     }
 
     public String getEmail() {
