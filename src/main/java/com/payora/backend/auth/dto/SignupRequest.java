@@ -11,9 +11,9 @@ public record SignupRequest(
     String fullname,
 
     @NotEmpty 
-    @Size(min = 3, max = 50, message = "User name must be between 3 and 50 characters") 
+    @Size(min = 3, max = 20, message = "User name must be between 3 and 20 characters") 
     @Pattern(
-        regexp = "^[a-zA-Z][a-zA-Z0-9_.]*$",
+        regexp = "^[a-zA-Z][a-zA-Z0-9_.]{3,20}$",
         message = "Username can only contain letters, numbers, dots and underscores, and must start with a letter"
     )
     String username,

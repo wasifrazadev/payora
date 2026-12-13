@@ -1,5 +1,7 @@
 package com.payora.backend.auth;
 
+import java.util.Set;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -32,17 +34,21 @@ public class AuthService {
         this.mapper = m;
     }
 
+    private static final Set<String> RESERVED_USERNAMES = Set.of(
+            "admin", "administrator", "root", "support", "system", "payora",
+            "help", "official", "staff", "security", "wallet", "gateway", "null", "undefined");
+
     public UserResponseDto createUser(SignupRequest dto) {
 
         String email = dto.email().trim().toLowerCase();
         String username = dto.username().trim().toLowerCase();
 
-        if (repository.findByEmail(email).isPresent()) {
+        if (repository.existsByEmail(email)) {
             throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
 
-        if (repository.findByUsername(username).isPresent()) {
-            throw new AppException(ErrorCode.DUPLICATE_RESOURCE, "Username already exists!");
+        if (RESERVED_USERNAMES.contains(username) || repository.existsByUsername(username)) {
+            throw new AppException(ErrorCode.USERNAME_TAKEN);
         }
 
         User user = new User(dto.fullname(), username, email, encoder.encode(dto.password()));

@@ -13,7 +13,7 @@ public class User {
     private Integer id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'USER'")
+    @Column(nullable = false)
     private Role role = Role.USER;
 
     @Column

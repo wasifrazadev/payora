@@ -120,7 +120,7 @@ public class FileStorageService {
 
         return FileType.detect(header)
                 .filter(category.allowedTypes()::contains)
-                .orElseThrow(() -> new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE,
+                .orElseThrow(() -> new AppException(ErrorCode.UNSUPPORTED_MEDIA_TYPE,
                         "Allowed file types: " + category.allowedExtensions()));
     }
 

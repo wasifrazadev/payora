@@ -1,5 +1,6 @@
 package com.payora.backend.common.exception;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,11 @@ public class GlobalExceptionHandler {
                 String id = MDC.get(TraceIdFilter.TRACE_ID);
                 return id != null ? id : UUID.randomUUID().toString().substring(0, 8);
         }
+
+        private static final Map<String, ErrorCode> CONSTRAINT_ERRORS = Map.of(
+                "uq_users_username", ErrorCode.USERNAME_TAKEN,
+                "uq_users_email", ErrorCode.EMAIL_ALREADY_EXISTS
+        );
 
         // Custom Exception
         @ExceptionHandler(AppException.class)
@@ -148,7 +154,22 @@ public class GlobalExceptionHandler {
         // For Database Error
         @ExceptionHandler(DataIntegrityViolationException.class)
         public ResponseEntity<JsonResponse<ErrorData>> handleDataIntegrity(DataIntegrityViolationException ex) {
-                return build(ErrorCode.DUPLICATE_RESOURCE, ErrorCode.DUPLICATE_RESOURCE.getDefaultMessage(), null, ex);
+                Throwable root = ex.getMostSpecificCause();
+                String sqlState = (root instanceof SQLException sql) ? sql.getSQLState() : null;
+
+                // for unique constraint
+                if ("23505".equals(sqlState)) { 
+                        String detail = String.valueOf(root.getMessage());
+                        for (Map.Entry<String, ErrorCode> entry : CONSTRAINT_ERRORS.entrySet()) {
+                                if (detail.contains(entry.getKey())) {
+                                        ErrorCode code = entry.getValue();
+                                        return build(code, code.getDefaultMessage(), null, ex);
+                                }
+                        }
+                        return build(ErrorCode.DUPLICATE_RESOURCE, ErrorCode.DUPLICATE_RESOURCE.getDefaultMessage(), null, ex);
+                }
+
+                return build(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage(), null, ex);
         }
 
         @ExceptionHandler(ResponseStatusException.class)

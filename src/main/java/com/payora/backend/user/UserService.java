@@ -67,11 +67,11 @@ public class UserService {
                 User user = findUser(id);
 
                 if (!encoder.matches(dto.currentPassword(), user.getPassword())) {
-                        throw new AppException(ErrorCode.INVALID_CURRENT_PASSWORD);
+                        throw new AppException(ErrorCode.VALIDATION_FAILED, "Current password is incorrect");
                 }
 
                 if (dto.currentPassword().equals(dto.newPassword())) {
-                        throw new AppException(ErrorCode.PASSWORD_SAME_AS_OLD);
+                        throw new AppException(ErrorCode.VALIDATION_FAILED, "New password must be different from the current password");
                 }
 
                 user.setPassword(encoder.encode(dto.newPassword()));
