@@ -4,6 +4,7 @@ import java.util.Set;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.payora.backend.auth.dto.AuthResponse;
 import com.payora.backend.auth.dto.LoginRequest;
@@ -18,6 +19,7 @@ import com.payora.backend.user.User;
 import com.payora.backend.user.UserMapper;
 import com.payora.backend.user.UserRepository;
 import com.payora.backend.user.dto.UserResponseDto;
+import com.payora.backend.wallet.WalletService;
 
 @Service
 public class AuthService {
@@ -26,18 +28,27 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
     private final UserMapper mapper;
+    private final WalletService walletService;
 
-    public AuthService(UserRepository r, PasswordEncoder e, JwtService j, UserMapper m) {
-        this.repository = r;
-        this.encoder = e;
-        this.jwtService = j;
-        this.mapper = m;
+    public AuthService(
+        UserRepository repo, 
+        PasswordEncoder enc, 
+        JwtService jwt, 
+        UserMapper map,
+        WalletService walletService
+    ) {
+        this.repository = repo;
+        this.encoder = enc;
+        this.jwtService = jwt;
+        this.mapper = map;
+        this.walletService = walletService;
     }
 
     private static final Set<String> RESERVED_USERNAMES = Set.of(
             "admin", "administrator", "root", "support", "system", "payora",
             "help", "official", "staff", "security", "wallet", "gateway", "null", "undefined");
 
+    @Transactional
     public UserResponseDto createUser(SignupRequest dto) {
 
         String email = dto.email().trim().toLowerCase();
@@ -53,7 +64,11 @@ public class AuthService {
 
         User user = new User(dto.fullname(), username, email, encoder.encode(dto.password()));
 
-        return mapper.toDto(repository.save(user));
+        User savedUser = repository.save(user);
+
+        walletService.createUserWallet(savedUser.getId());
+
+        return mapper.toDto(savedUser);
     }
 
     public AuthResponse loginUser(LoginRequest dto) {

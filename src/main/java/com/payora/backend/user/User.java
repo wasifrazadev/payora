@@ -87,9 +87,9 @@ public class User {
         return this.username;
     }
 
-    public void setUsername(String un) {
-        this.username = un;
-    }
+    // public void setUsername(String un) {
+    //     this.username = un;
+    // }
 
     public String getEmail() {
         return this.email;
