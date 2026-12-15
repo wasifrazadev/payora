@@ -10,6 +10,7 @@ import com.payora.backend.storage.FileStorageService;
 import com.payora.backend.storage.StoredFile;
 import com.payora.backend.user.dto.ChangePasswordRequest;
 import com.payora.backend.user.dto.UpdateProfileRequest;
+import com.payora.backend.user.dto.UserLookupDto;
 import com.payora.backend.user.dto.UserResponseDto;
 
 @Service
@@ -76,5 +77,14 @@ public class UserService {
 
                 user.setPassword(encoder.encode(dto.newPassword()));
                 repository.save(user);
+        }
+
+        public UserLookupDto lookupByUsername(String username) {
+                
+                String un = username.trim().toLowerCase();
+                
+                return repository.findByUsername(un)
+                        .map(mapper::toLookupDto)
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         }
 }

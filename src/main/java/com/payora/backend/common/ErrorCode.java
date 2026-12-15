@@ -21,6 +21,7 @@ public enum ErrorCode {
     // 404
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Resource not found"),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found"),
+    WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Wallet not found"),
 
     // 405 / 415
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method not supported"),

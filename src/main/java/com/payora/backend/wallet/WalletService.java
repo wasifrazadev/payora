@@ -2,7 +2,6 @@ package com.payora.backend.wallet;
 
 import java.security.SecureRandom;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,22 +16,22 @@ public class WalletService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final WalletRepository repository;
-    private final String currency;
+    private final WalletProperties props;
 
-    public WalletService(WalletRepository repository, @Value("${app.wallet.currency:PKR}") String currency) {
+    public WalletService(WalletRepository repository, WalletProperties props) {
         this.repository = repository;
-        this.currency = currency;
+        this.props = props;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public Wallet createUserWallet(Integer userId) {
-        return repository.save(Wallet.forUser(userId, generateWalletNumber(), currency));
+        return repository.save(Wallet.forUser(userId, generateWalletNumber(), props.currency()));
     }
 
     @Transactional(readOnly = true)
     public WalletResponseDto getMyWallet(Integer userId) {
         Wallet wallet = repository.findByUserId(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
 
         return WalletResponseDto.from(wallet);
     }

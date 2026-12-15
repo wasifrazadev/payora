@@ -20,13 +20,11 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import com.payora.backend.security.handler.RestAccessDeniedHandler;
 import com.payora.backend.security.handler.RestAuthenticationEntryPoint;
 import com.payora.backend.security.jwt.JwtAuthFilter;
-import com.payora.backend.security.jwt.JwtProperties;
 import com.payora.backend.security.jwt.JwtService;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity // @PreAuthorize("hasRole('ADMIN')")
-@EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
 
     private static final String[] PUBLIC_ENDPOINTS = {

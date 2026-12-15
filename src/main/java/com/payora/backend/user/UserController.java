@@ -8,6 +8,7 @@ import com.payora.backend.common.JsonResponse;
 import com.payora.backend.security.jwt.AuthenticatedUser;
 import com.payora.backend.user.dto.ChangePasswordRequest;
 import com.payora.backend.user.dto.UpdateProfileRequest;
+import com.payora.backend.user.dto.UserLookupDto;
 import com.payora.backend.user.dto.UserResponseDto;
 
 import jakarta.validation.Valid;
@@ -40,5 +41,10 @@ public class UserController {
             @Valid @RequestBody ChangePasswordRequest dto) {
         service.changePassword(usr.id(), dto);
         return JsonResponse.success("Password changed successfully", null);
+    }
+
+    @GetMapping("/lookup")
+    public JsonResponse<UserLookupDto> lookup(@RequestParam String username) {
+        return JsonResponse.success(service.lookupByUsername(username));
     }
 }

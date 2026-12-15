@@ -46,7 +46,7 @@ public enum FileType {
         if (ascii(h, 4, "ftyp") && h.length >= 12) {
             String brand = new String(h, 8, 4, StandardCharsets.US_ASCII);
             if (brand.equals("qt  ")) return Optional.of(MOV);
-            // HEIC jaisi images bhi ftyp use karti hain, isliye sirf video wale brands allow
+            
             if (brand.startsWith("iso") || brand.startsWith("mp4") || brand.equals("avc1") || brand.equals("M4V ")) {
                 return Optional.of(MP4);
             }

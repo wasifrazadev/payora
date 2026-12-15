@@ -3,6 +3,7 @@ package com.payora.backend.user;
 import org.springframework.stereotype.Component;
 
 import com.payora.backend.storage.FileUrlResolver;
+import com.payora.backend.user.dto.UserLookupDto;
 import com.payora.backend.user.dto.UserResponseDto;
 
 @Component
@@ -21,7 +22,15 @@ public class UserMapper {
                 user.getFullname(),
                 user.getUsername(),
                 user.getEmail(),
-                urls.toUrl(user.getAvatar()),  
+                urls.toUrl(user.getAvatar()),
                 user.getCreatedAt());
+    }
+
+    public UserLookupDto toLookupDto(User user) {
+        return new UserLookupDto(
+            user.getUsername(), 
+            user.getFullname(), 
+            urls.toUrl(user.getAvatar())
+        );
     }
 }
