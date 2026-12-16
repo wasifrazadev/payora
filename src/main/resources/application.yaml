@@ -37,3 +37,7 @@ app:
     public-url: ${PUBLIC_URL}
   wallet:
     currency: PKR
+  pin:
+    max-attempts: 5
+    lock-minutes: 30
+    pepper: ${PIN_PEPPER}

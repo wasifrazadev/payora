@@ -15,6 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -74,7 +75,8 @@ public class GlobalExceptionHandler {
 
         private static final Map<String, ErrorCode> CONSTRAINT_ERRORS = Map.of(
                 "uq_users_username", ErrorCode.USERNAME_TAKEN,
-                "uq_users_email", ErrorCode.EMAIL_ALREADY_EXISTS
+                "uq_users_email", ErrorCode.EMAIL_ALREADY_EXISTS,
+                "pk_user_pins", ErrorCode.PIN_ALREADY_SET
         );
 
         // Custom Exception
@@ -181,7 +183,12 @@ public class GlobalExceptionHandler {
 
         @ExceptionHandler(MaxUploadSizeExceededException.class)
         public ResponseEntity<JsonResponse<ErrorData>> handleMaxUpload(MaxUploadSizeExceededException ex) {
-        return build(ErrorCode.FILE_TOO_LARGE, ErrorCode.FILE_TOO_LARGE.getDefaultMessage(), null, ex);
+                return build(ErrorCode.FILE_TOO_LARGE, ErrorCode.FILE_TOO_LARGE.getDefaultMessage(), null, ex);
+        }
+
+        @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+        public ResponseEntity<JsonResponse<ErrorData>> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+                return build(ErrorCode.CONCURRENT_UPDATE, ErrorCode.CONCURRENT_UPDATE.getDefaultMessage(), null, ex);
         }
 
         // General Error Handling
