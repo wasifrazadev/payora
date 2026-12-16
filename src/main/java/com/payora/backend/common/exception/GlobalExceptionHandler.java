@@ -76,7 +76,8 @@ public class GlobalExceptionHandler {
         private static final Map<String, ErrorCode> CONSTRAINT_ERRORS = Map.of(
                 "uq_users_username", ErrorCode.USERNAME_TAKEN,
                 "uq_users_email", ErrorCode.EMAIL_ALREADY_EXISTS,
-                "pk_user_pins", ErrorCode.PIN_ALREADY_SET
+                "pk_user_pins", ErrorCode.PIN_ALREADY_SET,
+                "uq_cards_active_card", ErrorCode.CARD_ALREADY_LINKED
         );
 
         // Custom Exception

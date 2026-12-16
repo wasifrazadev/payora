@@ -42,6 +42,13 @@ public enum ErrorCode {
     // 429
     PIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "Too many incorrect attempts. Please try again later"),
 
+    // card
+    INVALID_CARD(HttpStatus.BAD_REQUEST, "Invalid card details"),
+    CARD_EXPIRED(HttpStatus.BAD_REQUEST, "This card has expired"),
+    CARD_NOT_FOUND(HttpStatus.NOT_FOUND, "Card not found"),
+    CARD_ALREADY_LINKED(HttpStatus.CONFLICT, "This card is already linked to your account"),
+    CARD_LIMIT_REACHED(HttpStatus.BAD_REQUEST, "Card limit reached. Remove a card to add a new one"),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

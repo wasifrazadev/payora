@@ -41,3 +41,5 @@ app:
     max-attempts: 5
     lock-minutes: 30
     pepper: ${PIN_PEPPER}
+  card:
+    max-cards-per-user: 5
