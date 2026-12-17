@@ -12,4 +12,9 @@ public record ChangePasswordRequest(
         @NotBlank(message = "New password must be between 8 and 64 characters")
         @Size(min = 8, max = 64, message = "New password must be between 8 and 64 characters")
         String newPassword
-) {}
+) {
+    @Override
+    public String toString() {
+        return "ChangePasswordRequest[****]";
+    }
+}

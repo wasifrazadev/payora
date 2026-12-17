@@ -12,4 +12,9 @@ public record ResetPinRequest(
         @NotBlank(message = "PIN must be exactly 6 digits")
         @Pattern(regexp = "^\\d{6}$", message = "PIN must be exactly 6 digits")
         String newPin
-) {}
+) {
+    @Override
+    public String toString() {
+        return "ResetPinRequest[****]";
+    }
+}

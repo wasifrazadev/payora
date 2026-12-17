@@ -26,5 +26,8 @@ public record SignupRequest(
     @Size(min = 8, max = 64, message = "Password must be between 8 and 64 characters") 
     String password
 ) {
-
+    @Override
+    public String toString() {
+        return "SignupRequest[****]";
+    }
 }

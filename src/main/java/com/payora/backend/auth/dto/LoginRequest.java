@@ -7,5 +7,8 @@ public record LoginRequest(
     @Email @NotEmpty String email,
     @NotEmpty String password
 ) {
-    
+    @Override
+    public String toString() {
+        return "LoginRequest[****]";
+    }
 }
