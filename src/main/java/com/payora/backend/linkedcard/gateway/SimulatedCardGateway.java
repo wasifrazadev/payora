@@ -1,5 +1,6 @@
 package com.payora.backend.linkedcard.gateway;
 
+import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 
@@ -30,5 +31,20 @@ public class SimulatedCardGateway implements CardGateway {
         }
         
         return "tok_sim_" + scenario + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    }
+
+    @Override
+    public ChargeResult charge(String token, BigDecimal amount, String reference) {
+        // token format: tok_sim_<scenario>_<random>
+        if (token == null || !token.startsWith("tok_sim_")) {
+            return ChargeResult.declined(DeclineReason.DECLINED);
+        }
+        String scenario = token.split("_")[2];
+
+        return switch (scenario) {
+            case "declined" -> ChargeResult.declined(DeclineReason.DECLINED);
+            case "nofunds" -> ChargeResult.declined(DeclineReason.INSUFFICIENT_FUNDS);
+            default -> ChargeResult.ok("sim_ch_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+        };
     }
 }

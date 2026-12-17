@@ -37,6 +37,8 @@ app:
     public-url: ${PUBLIC_URL}
   wallet:
     currency: PKR
+    min-amount: 10.00
+    max-amount: 50000.00
   pin:
     max-attempts: 5
     lock-minutes: 30

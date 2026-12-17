@@ -3,6 +3,9 @@ package com.payora.backend.wallet;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import com.payora.backend.common.ErrorCode;
+import com.payora.backend.common.exception.AppException;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -55,6 +58,39 @@ public class Wallet {
         w.walletNumber = walletNumber;
         w.currency = currency;
         return w;
+    }
+
+    public boolean isActive() { 
+        return status == WalletStatus.ACTIVE; 
+    }
+
+    /** Only method for credit/topup */
+    public void credit(BigDecimal amount) {
+        checkAmount(amount);
+        requireActive();
+        balance = balance.add(amount);
+    }
+
+    /** Only method for debit */
+    public void debit(BigDecimal amount) {
+        checkAmount(amount);
+        requireActive();
+        if (type == WalletType.USER && balance.compareTo(amount) < 0) {
+            throw new AppException(ErrorCode.INSUFFICIENT_BALANCE);
+        }
+        balance = balance.subtract(amount);
+    }
+
+    private void checkAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0 || amount.scale() > 2) {
+            throw new IllegalArgumentException("Amount must be positive with at most 2 decimals");
+        }
+    }
+
+    private void requireActive() {
+        if (status != WalletStatus.ACTIVE) {
+            throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
     }
 
     @PrePersist

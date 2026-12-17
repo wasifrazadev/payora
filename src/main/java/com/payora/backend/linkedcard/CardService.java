@@ -79,4 +79,14 @@ public class CardService {
         card.remove();
         repository.save(card);
     }
+
+    @Transactional(readOnly = true)
+    public LinkedCard getChargeableCard(Integer userId, Long cardId) {
+        LinkedCard card = repository.findByIdAndUserIdAndStatus(cardId, userId, CardStatus.ACTIVE)
+                .orElseThrow(() -> new AppException(ErrorCode.CARD_NOT_FOUND));
+        if (card.isExpired()) {
+            throw new AppException(ErrorCode.CARD_EXPIRED);
+        }
+        return card;
+    }
 }
