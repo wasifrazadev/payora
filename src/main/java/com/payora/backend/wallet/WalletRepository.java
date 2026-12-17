@@ -22,4 +22,13 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from Wallet w where w.id in :ids order by w.id")
     List<Wallet> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
+
+    @Query("select w.id from Wallet w where w.userId = :userId")
+    Optional<Long> findIdByUserId(@Param("userId") Integer userId);
+
+    @Query("select w.id from Wallet w where w.systemCode = :code")
+    Optional<Long> findIdBySystemCode(@Param("code") String code);
+
+    @Query("select w.status from Wallet w where w.id = :id")
+    Optional<WalletStatus> findStatusById(@Param("id") Long id);
 }

@@ -26,11 +26,10 @@ public class PaymentController {
 
     @PostMapping("/topup")
     public JsonResponse<TransactionResponseDto> topUp(
-        @AuthenticationPrincipal AuthenticatedUser principal,
+        @AuthenticationPrincipal AuthenticatedUser usr,
         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
         @Valid @RequestBody TopUpRequest dto
     ) {
-        return JsonResponse.success("Top-up successful",
-                moneyService.topUp(principal.id(), dto.cardId(), dto.amount(), idempotencyKey));
+        return JsonResponse.success("Top-up successful", moneyService.topUp(usr.id(), dto.cardId(), dto.amount(), idempotencyKey));
     }
 }

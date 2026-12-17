@@ -65,6 +65,11 @@ public enum ErrorCode {
     CARD_INSUFFICIENT_FUNDS(HttpStatus.PAYMENT_REQUIRED, "Your card has insufficient funds"),
     GATEWAY_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "We could not confirm the payment. Please check your transactions before trying again"),
 
+    // reciever
+    RECEIVER_NOT_FOUND(HttpStatus.NOT_FOUND, "Receiver not found. Please check the username"),
+    RECEIVER_UNAVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "This user cannot receive payments right now"),
+    SELF_TRANSFER_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "You cannot send money to yourself"),
+    
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

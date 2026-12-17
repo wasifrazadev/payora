@@ -70,6 +70,12 @@ public class Transaction {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "receiver_id", updatable = false)
+    private Integer receiverId;
+
+    @Column(length = 100, updatable = false)
+    private String note;
+
     protected Transaction() {
     }
 
@@ -85,6 +91,22 @@ public class Transaction {
         t.idempotencyKey = idempotencyKey;
         t.requestFingerprint = fingerprint;
         t.cardId = cardId;
+        return t;
+    }
+
+    public static Transaction pendingTransfer(Integer senderId, Integer receiverId, BigDecimal amount,
+            String currency, String note, String idempotencyKey, String fingerprint) {
+        Transaction t = new Transaction();
+        t.reference = generateReference();
+        t.type = TransactionType.TRANSFER;
+        t.status = TransactionStatus.PENDING;
+        t.amount = amount;
+        t.currency = currency;
+        t.createdBy = senderId;
+        t.receiverId = receiverId;
+        t.note = note;
+        t.idempotencyKey = idempotencyKey;
+        t.requestFingerprint = fingerprint;
         return t;
     }
 
@@ -168,5 +190,13 @@ public class Transaction {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Integer getReceiverId() {
+        return receiverId;
+    }
+
+    public String getNote() {
+        return note;
     }
 }

@@ -1,9 +1,13 @@
 package com.payora.backend.user;
 
+import java.util.Optional;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.payora.backend.common.ErrorCode;
+import com.payora.backend.common.InputNormalizer;
 import com.payora.backend.common.exception.AppException;
 import com.payora.backend.storage.FileCategory;
 import com.payora.backend.storage.FileStorageService;
@@ -31,6 +35,11 @@ public class UserService {
         private User findUser(Integer id) {
                 return repository.findById(id)
                                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        }
+
+        @Transactional(readOnly = true)
+        public Optional<Integer> findIdByUsername(String username) {
+        return repository.findByUsername(InputNormalizer.username(username)).map(User::getId);
         }
 
         public UserResponseDto getById(Integer id) {
@@ -80,10 +89,8 @@ public class UserService {
         }
 
         public UserLookupDto lookupByUsername(String username) {
-                
-                String un = username.trim().toLowerCase();
-                
-                return repository.findByUsername(un)
+                                
+                return repository.findByUsername(InputNormalizer.username(username))
                         .map(mapper::toLookupDto)
                         .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         }

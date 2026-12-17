@@ -20,6 +20,7 @@ import com.payora.backend.transaction.TransactionRepository;
 import com.payora.backend.transaction.TransactionStatus;
 import com.payora.backend.wallet.Wallet;
 import com.payora.backend.wallet.WalletRepository;
+import com.payora.backend.wallet.WalletStatus;
 
 @Service
 public class LedgerService {
@@ -64,10 +65,10 @@ public class LedgerService {
             return txn;
         }
 
-        Long userWalletId = wallets.findByUserId(txn.getCreatedBy())
-                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND)).getId();
-        Long gatewayWalletId = wallets.findBySystemCode(GATEWAY_CODE)
-                .orElseThrow(() -> new IllegalStateException("GATEWAY wallet is missing")).getId();
+        Long userWalletId = wallets.findIdByUserId(txn.getCreatedBy())
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+        Long gatewayWalletId = wallets.findIdBySystemCode(GATEWAY_CODE)
+                .orElseThrow(() -> new IllegalStateException("GATEWAY wallet is missing"));
 
         post(txn, List.of(
                 new Leg(gatewayWalletId, EntryDirection.DEBIT, txn.getAmount()),
@@ -84,6 +85,33 @@ public class LedgerService {
         if (txn.getStatus() == TransactionStatus.PENDING) {
             txn.markFailed(reason.name(), reason.getDefaultMessage());
         }
+    }
+
+    @Transactional
+    public Transaction transfer(Integer senderId, Integer receiverId, BigDecimal amount, String currency,
+                                String note, String idempotencyKey, String fingerprint) {
+
+        Long senderWalletId = wallets.findIdByUserId(senderId)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+        Long receiverWalletId = wallets.findIdByUserId(receiverId)
+                .orElseThrow(() -> new AppException(ErrorCode.RECEIVER_UNAVAILABLE));
+
+        if (wallets.findStatusById(senderWalletId).orElse(null) != WalletStatus.ACTIVE) {
+            throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
+        if (wallets.findStatusById(receiverWalletId).orElse(null) != WalletStatus.ACTIVE) {
+            throw new AppException(ErrorCode.RECEIVER_UNAVAILABLE);
+        }
+
+        Transaction txn = transactions.save(Transaction.pendingTransfer(
+                senderId, receiverId, amount, currency, note, idempotencyKey, fingerprint));
+
+        post(txn, List.of(
+                new Leg(senderWalletId, EntryDirection.DEBIT, amount),
+                new Leg(receiverWalletId, EntryDirection.CREDIT, amount)));
+
+        txn.markCompleted(null);
+        return txn;
     }
 
     // ---------------------------------------------------------------------
