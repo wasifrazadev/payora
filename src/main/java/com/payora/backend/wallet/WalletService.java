@@ -35,6 +35,13 @@ public class WalletService {
 
         return WalletResponseDto.from(wallet);
     }
+
+    @Transactional(readOnly = true)
+    public Long getWalletId(Integer userId) {
+        return repository.findIdByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+    }
+
     private String generateWalletNumber() {
         for (int attempt = 0; attempt < 5; attempt++) {
             String number = String.valueOf(RANDOM.nextLong(100_000_000_000L, 1_000_000_000_000L));

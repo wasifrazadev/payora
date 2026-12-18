@@ -45,3 +45,6 @@ app:
     pepper: ${PIN_PEPPER}
   card:
     max-cards-per-user: 5
+  history:
+    zone: Asia/Karachi
+    max-page-size: 50

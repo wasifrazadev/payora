@@ -2,7 +2,10 @@ package com.payora.backend.linkedcard;
 
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,5 +91,15 @@ public class CardService {
             throw new AppException(ErrorCode.CARD_EXPIRED);
         }
         return card;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, CardSummary> findSummariesByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        // Removed cards also appear
+        return repository.findAllById(ids).stream()
+                .collect(Collectors.toMap(LinkedCard::getId, c -> new CardSummary(c.getBrand(), c.getLast4())));
     }
 }

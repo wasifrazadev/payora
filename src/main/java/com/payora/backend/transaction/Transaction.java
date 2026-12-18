@@ -180,6 +180,10 @@ public class Transaction {
         return requestFingerprint;
     }
 
+    public Long getCardId() {
+        return cardId;
+    }
+
     public String getFailureCode() {
         return failureCode;
     }

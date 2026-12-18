@@ -1,6 +1,9 @@
 package com.payora.backend.user;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -93,5 +96,14 @@ public class UserService {
                 return repository.findByUsername(InputNormalizer.username(username))
                         .map(mapper::toLookupDto)
                         .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        }
+
+        @Transactional(readOnly = true)
+        public Map<Integer, UserLookupDto> findSummariesByIds(Collection<Integer> ids) {
+                if (ids.isEmpty()) {
+                        return Map.of();
+                }
+                return repository.findAllById(ids).stream()
+                        .collect(Collectors.toMap(User::getId, mapper::toLookupDto));
         }
 }
