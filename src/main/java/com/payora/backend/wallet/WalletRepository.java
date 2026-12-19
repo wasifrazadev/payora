@@ -28,7 +28,4 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
     @Query("select w.id from Wallet w where w.systemCode = :code")
     Optional<Long> findIdBySystemCode(@Param("code") String code);
-
-    @Query("select w.status from Wallet w where w.id = :id")
-    Optional<WalletStatus> findStatusById(@Param("id") Long id);
 }

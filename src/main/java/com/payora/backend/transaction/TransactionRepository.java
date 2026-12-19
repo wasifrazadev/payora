@@ -1,5 +1,8 @@
 package com.payora.backend.transaction;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,4 +20,16 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Transaction t where t.id = :id")
     Optional<Transaction> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("""
+        select sum(t.amount) from Transaction t
+        where t.createdBy = :userId and t.type = :type
+        and t.status in :statuses and t.createdAt >= :since
+    """)
+    BigDecimal sumAmountSince(
+        @Param("userId") Integer userId,
+        @Param("type") TransactionType type,
+        @Param("statuses") Collection<TransactionStatus> statuses,
+        @Param("since") Instant since
+    );
 }

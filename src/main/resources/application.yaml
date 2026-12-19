@@ -48,3 +48,8 @@ app:
   history:
     zone: Asia/Karachi
     max-page-size: 50
+  limits:
+    zone: Asia/Karachi
+    daily-transfer: 50000.00
+    daily-withdraw: 25000.00
+    new-card-withdraw-cooldown-hours: 24

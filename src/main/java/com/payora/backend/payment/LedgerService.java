@@ -1,6 +1,10 @@
 package com.payora.backend.payment;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,9 +22,9 @@ import com.payora.backend.transaction.LedgerEntryRepository;
 import com.payora.backend.transaction.Transaction;
 import com.payora.backend.transaction.TransactionRepository;
 import com.payora.backend.transaction.TransactionStatus;
+import com.payora.backend.transaction.TransactionType;
 import com.payora.backend.wallet.Wallet;
 import com.payora.backend.wallet.WalletRepository;
-import com.payora.backend.wallet.WalletStatus;
 
 @Service
 public class LedgerService {
@@ -30,12 +34,14 @@ public class LedgerService {
     private final TransactionRepository transactions;
     private final LedgerEntryRepository entries;
     private final WalletRepository wallets;
+    private final LimitProperties limits;
 
     public LedgerService(TransactionRepository transactions, LedgerEntryRepository entries,
-                         WalletRepository wallets) {
+                         WalletRepository wallets, LimitProperties limits) {
         this.transactions = transactions;
         this.entries = entries;
         this.wallets = wallets;
+        this.limits = limits;
     }
 
     @Transactional(readOnly = true)
@@ -43,7 +49,7 @@ public class LedgerService {
         return transactions.findByCreatedByAndIdempotencyKey(userId, idempotencyKey);
     }
 
-    /** DB transaction #1 */
+    /** DB transaction #1 for Topup */
     @Transactional
     public Transaction startTopUp(Integer userId, Long cardId, BigDecimal amount,
                                   String idempotencyKey, String fingerprint) {
@@ -56,7 +62,7 @@ public class LedgerService {
                 userId, cardId, amount, wallet.getCurrency(), idempotencyKey, fingerprint));
     }
 
-    /** DB transaction #2 */
+    /** DB transaction #2 for Topup */
     @Transactional
     public Transaction completeTopUp(Long transactionId, String gatewayReference) {
         Transaction txn = transactions.findByIdForUpdate(transactionId)
@@ -96,12 +102,17 @@ public class LedgerService {
         Long receiverWalletId = wallets.findIdByUserId(receiverId)
                 .orElseThrow(() -> new AppException(ErrorCode.RECEIVER_UNAVAILABLE));
 
-        if (wallets.findStatusById(senderWalletId).orElse(null) != WalletStatus.ACTIVE) {
+        // 1) both wallets locked by id. sender other transaction is not allowed.
+        Map<Long, Wallet> locked = lockWallets(senderWalletId, receiverWalletId);
+        if (!locked.get(senderWalletId).isActive()) {
             throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
         }
-        if (wallets.findStatusById(receiverWalletId).orElse(null) != WalletStatus.ACTIVE) {
+        if (!locked.get(receiverWalletId).isActive()) {
             throw new AppException(ErrorCode.RECEIVER_UNAVAILABLE);
         }
+
+        // check daily limits
+        enforceDailyLimit(senderId, TransactionType.TRANSFER, amount, limits.dailyTransfer(), currency, "send");
 
         Transaction txn = transactions.save(Transaction.pendingTransfer(
                 senderId, receiverId, amount, currency, note, idempotencyKey, fingerprint));
@@ -114,6 +125,65 @@ public class LedgerService {
         return txn;
     }
 
+    /** Phase 1 */
+    @Transactional
+    public Transaction startWithdrawal(Integer userId, Long cardId, BigDecimal amount,
+                                    String idempotencyKey, String fingerprint) {
+        Long userWalletId = wallets.findIdByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+        Long gatewayWalletId = wallets.findIdBySystemCode(GATEWAY_CODE)
+                .orElseThrow(() -> new IllegalStateException("GATEWAY wallet is missing"));
+
+        Map<Long, Wallet> locked = lockWallets(userWalletId, gatewayWalletId);
+        Wallet wallet = locked.get(userWalletId);
+        if (!wallet.isActive()) {
+            throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
+
+        enforceDailyLimit(userId, TransactionType.WITHDRAWAL, amount, limits.dailyWithdraw(),
+                wallet.getCurrency(), "withdraw");
+
+        Transaction txn = transactions.save(Transaction.pendingWithdrawal(
+                userId, cardId, amount, wallet.getCurrency(), idempotencyKey, fingerprint));
+
+        post(txn, List.of(
+                new Leg(userWalletId, EntryDirection.DEBIT, amount),
+                new Leg(gatewayWalletId, EntryDirection.CREDIT, amount)));
+        return txn;
+    }
+
+    /** Phase 3a */
+    @Transactional
+    public Transaction completeWithdrawal(Long transactionId, String gatewayReference) {
+        Transaction txn = transactions.findByIdForUpdate(transactionId)
+                .orElseThrow(() -> new IllegalStateException("Transaction not found: " + transactionId));
+        if (txn.getStatus() == TransactionStatus.PENDING) {
+            txn.markCompleted(gatewayReference);
+        }
+        return txn;
+    }
+
+    /** Phase 3b */
+    @Transactional
+    public void refundWithdrawal(Long transactionId, ErrorCode reason) {
+        Transaction txn = transactions.findByIdForUpdate(transactionId)
+                .orElseThrow(() -> new IllegalStateException("Transaction not found: " + transactionId));
+        if (txn.getStatus() != TransactionStatus.PENDING) {
+            return;
+        }
+
+        Long userWalletId = wallets.findIdByUserId(txn.getCreatedBy())
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+        Long gatewayWalletId = wallets.findIdBySystemCode(GATEWAY_CODE)
+                .orElseThrow(() -> new IllegalStateException("GATEWAY wallet is missing"));
+
+        post(txn, List.of(
+                new Leg(gatewayWalletId, EntryDirection.DEBIT, txn.getAmount()),
+                new Leg(userWalletId, EntryDirection.CREDIT, txn.getAmount(), true)));
+
+        txn.markFailed(reason.name(), reason.getDefaultMessage());
+    }
+
     // ---------------------------------------------------------------------
     // Double-entry in ledger
     // ---------------------------------------------------------------------
@@ -124,22 +194,46 @@ public class LedgerService {
             throw new IllegalStateException("Unbalanced posting: debits " + debits + " != credits " + credits);
         }
 
-        List<Long> ids = legs.stream().map(Leg::walletId).distinct().sorted().toList();
-        Map<Long, Wallet> locked = wallets.findAllByIdForUpdate(ids).stream()
-                .collect(Collectors.toMap(Wallet::getId, Function.identity()));
-        if (locked.size() != ids.size()) {
-            throw new IllegalStateException("Wallet missing while posting " + txn.getReference());
-        }
+        Map<Long, Wallet> locked = lockWallets(legs.stream().map(Leg::walletId).toArray(Long[]::new));
 
         for (Leg leg : legs) {
             Wallet wallet = locked.get(leg.walletId());
             if (leg.direction() == EntryDirection.DEBIT) {
                 wallet.debit(leg.amount());
+            } else if (leg.refund()) {
+                wallet.creditRefund(leg.amount());
             } else {
                 wallet.credit(leg.amount());
             }
             entries.save(LedgerEntry.of(txn.getId(), wallet.getId(), leg.direction(),
                     leg.amount(), wallet.getBalance()));
+        }
+    }
+
+    /** Wallets always get locked order by ids. */
+    private Map<Long, Wallet> lockWallets(Long... walletIds) {
+        List<Long> ids = Arrays.stream(walletIds).distinct().sorted().toList();
+        Map<Long, Wallet> locked = wallets.findAllByIdForUpdate(ids).stream()
+                .collect(Collectors.toMap(Wallet::getId, Function.identity()));
+        if (locked.size() != ids.size()) {
+            throw new IllegalStateException("Wallet missing while locking " + ids);
+        }
+        return locked;
+    }
+
+    private void enforceDailyLimit(Integer userId, TransactionType type, BigDecimal amount,
+                                BigDecimal limit, String currency, String verb) {
+        ZoneId zone = limits.zoneId();
+        Instant since = LocalDate.now(zone).atStartOfDay(zone).toInstant();
+
+        BigDecimal used = transactions.sumAmountSince(userId, type,
+                List.of(TransactionStatus.PENDING, TransactionStatus.COMPLETED), since);
+        BigDecimal remaining = limit.subtract(used == null ? BigDecimal.ZERO : used).max(BigDecimal.ZERO);
+
+        if (amount.compareTo(remaining) > 0) {
+            throw new AppException(ErrorCode.DAILY_LIMIT_EXCEEDED, remaining.signum() == 0
+                    ? "You have reached today's " + verb + " limit. Please try again tomorrow"
+                    : "Daily limit exceeded. You can " + verb + " " + currency + " " + remaining.toPlainString() + " more today");
         }
     }
 
@@ -150,5 +244,9 @@ public class LedgerService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private record Leg(Long walletId, EntryDirection direction, BigDecimal amount) {}
+    private record Leg(Long walletId, EntryDirection direction, BigDecimal amount, boolean refund) {
+        Leg(Long walletId, EntryDirection direction, BigDecimal amount) {
+            this(walletId, direction, amount, false);
+        }
+    }
 }

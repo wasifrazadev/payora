@@ -70,6 +70,10 @@ public enum ErrorCode {
     RECEIVER_NOT_FOUND(HttpStatus.NOT_FOUND, "Receiver not found. Please check the username"),
     RECEIVER_UNAVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "This user cannot receive payments right now"),
     SELF_TRANSFER_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "You cannot send money to yourself"),
+
+    DAILY_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Daily limit exceeded"),
+    CARD_COOLING_OFF(HttpStatus.UNPROCESSABLE_ENTITY, "This card was added recently. Please try again later"),
+    PAYOUT_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "We could not send money to this card. Your balance has not changed"),
     
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");

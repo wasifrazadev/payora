@@ -47,4 +47,18 @@ public class SimulatedCardGateway implements CardGateway {
             default -> ChargeResult.ok("sim_ch_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         };
     }
+
+    @Override
+    public ChargeResult payout(String token, BigDecimal amount, String reference) {
+        if (token == null || !token.startsWith("tok_sim_")) {
+            return ChargeResult.declined(DeclineReason.DECLINED);
+        }
+        String scenario = token.split("_")[2];
+
+        // 4000 0000 0000 0002: this card fails payout too, for testing purpose
+        if ("declined".equals(scenario)) {
+            return ChargeResult.declined(DeclineReason.DECLINED);
+        }
+        return ChargeResult.ok("sim_po_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+    }
 }

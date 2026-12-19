@@ -3,6 +3,8 @@ package com.payora.backend.payment;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -20,6 +22,7 @@ import com.payora.backend.linkedcard.gateway.CardGateway;
 import com.payora.backend.linkedcard.gateway.ChargeResult;
 import com.payora.backend.linkedcard.gateway.DeclineReason;
 import com.payora.backend.payment.dto.TransferRequest;
+import com.payora.backend.payment.dto.WithdrawRequest;
 import com.payora.backend.pin.PinVerifier;
 import com.payora.backend.transaction.Transaction;
 import com.payora.backend.transaction.TransactionStatus;
@@ -39,15 +42,18 @@ public class MoneyService {
     private final CardGateway gateway;
     private final PinVerifier pinVerifier;
     private final WalletProperties props;
+    private final LimitProperties limits;
 
     public MoneyService(UserService user, LedgerService ledger, CardService cardService,
-                        CardGateway gateway, PinVerifier verifier, WalletProperties props) {
+                        CardGateway gateway, PinVerifier verifier, WalletProperties props,
+                        LimitProperties limits) {
         this.userService = user;
         this.ledger = ledger;
         this.cardService = cardService;
         this.gateway = gateway;
         this.pinVerifier = verifier;
         this.props = props;
+        this.limits = limits;
     }
 
     public TransactionResponseDto topUp(Integer userId, Long cardId, BigDecimal rawAmount, String idempotencyKey) {
@@ -127,6 +133,49 @@ public class MoneyService {
         }
     }
 
+    public TransactionResponseDto withdraw(Integer userId, WithdrawRequest dto, String idempotencyKey) {
+        String key = validateKey(idempotencyKey);
+        BigDecimal amount = validateAmount(dto.amount());
+        String fingerprint = "WITHDRAW|" + dto.cardId() + "|" + amount.toPlainString();
+
+        // check for replay first. i.e same key
+        Optional<Transaction> existing = ledger.findByKey(userId, key);
+        if (existing.isPresent()) {
+            return replay(existing.get(), fingerprint);
+        }
+
+        // check for card and cooldown period
+        LinkedCard card = cardService.getChargeableCard(userId, dto.cardId());
+        enforceCardCooldown(card);
+
+        // verify pin 
+        pinVerifier.verify(userId, dto.pin());
+
+        // Hold amount
+        Transaction held;
+        try {
+            held = ledger.startWithdrawal(userId, card.getId(), amount, key, fingerprint);
+        } catch (DataIntegrityViolationException e) {
+            Transaction winner = ledger.findByKey(userId, key).orElseThrow(() -> e);
+            return replay(winner, fingerprint);
+        }
+
+        ChargeResult result;
+        try {
+            result = gateway.payout(card.getGatewayToken(), amount, held.getReference());
+        } catch (RuntimeException e) {
+            // Result unknown: transaction remains PENDING and amount remain hold
+            log.error("Gateway error for {}", held.getReference(), e);
+            throw new AppException(ErrorCode.GATEWAY_UNAVAILABLE);
+        }
+
+        if (!result.approved()) {
+            ledger.refundWithdrawal(held.getId(), ErrorCode.PAYOUT_FAILED);
+            throw new AppException(ErrorCode.PAYOUT_FAILED);
+        }
+        return TransactionResponseDto.from(ledger.completeWithdrawal(held.getId(), result.gatewayReference()));
+    }
+
     /** if key is being reused, return old transaction result */
     private TransactionResponseDto replay(Transaction existing, String fingerprint) {
         if (!existing.getRequestFingerprint().equals(fingerprint)) {
@@ -139,6 +188,17 @@ public class MoneyService {
             throw new AppException(errorCodeOf(existing), existing.getFailureMessage());
         }
         return TransactionResponseDto.from(existing);
+    }
+
+    private void enforceCardCooldown(LinkedCard card) {
+        Instant allowedAt = card.getCreatedAt().plus(Duration.ofHours(limits.newCardWithdrawCooldownHours()));
+        Instant now = Instant.now();
+        if (allowedAt.isAfter(now)) {
+            long hours = Duration.between(now, allowedAt).plusMinutes(59).toHours();   // oopar round
+            throw new AppException(ErrorCode.CARD_COOLING_OFF,
+                    "For your security, you can withdraw to this new card in about "
+                            + hours + (hours == 1 ? " hour" : " hours"));
+        }
     }
 
     private ErrorCode errorCodeOf(Transaction txn) {

@@ -1,0 +1,1 @@
+CREATE INDEX idx_transactions_limits ON transactions (created_by, type, created_at);

@@ -133,7 +133,7 @@ public class TransactionQueryService {
                 flowOf(t, me),
                 t.getAmount(),
                 t.getCurrency(),
-                balanceAfter.get(t.getId()),
+                t.getStatus() == TransactionStatus.COMPLETED ? balanceAfter.get(t.getId()) : null,
                 counterpartyOf(t, me, users, cards),
                 t.getNote(),
                 t.getStatus() == TransactionStatus.FAILED ? t.getFailureMessage() : null,

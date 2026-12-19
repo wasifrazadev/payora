@@ -81,6 +81,14 @@ public class Wallet {
         balance = balance.subtract(amount);
     }
 
+    public void creditRefund(BigDecimal amount) {
+        checkAmount(amount);
+        if (status == WalletStatus.CLOSED) {
+            throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
+        balance = balance.add(amount);
+    }
+
     private void checkAmount(BigDecimal amount) {
         if (amount == null || amount.signum() <= 0 || amount.scale() > 2) {
             throw new IllegalArgumentException("Amount must be positive with at most 2 decimals");

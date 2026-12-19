@@ -94,6 +94,21 @@ public class Transaction {
         return t;
     }
 
+    public static Transaction pendingWithdrawal(Integer userId, Long cardId, BigDecimal amount, String currency,
+            String idempotencyKey, String fingerprint) {
+        Transaction t = new Transaction();
+        t.reference = generateReference();
+        t.type = TransactionType.WITHDRAWAL;
+        t.status = TransactionStatus.PENDING;
+        t.amount = amount;
+        t.currency = currency;
+        t.createdBy = userId;
+        t.idempotencyKey = idempotencyKey;
+        t.requestFingerprint = fingerprint;
+        t.cardId = cardId;
+        return t;
+    }
+
     public static Transaction pendingTransfer(Integer senderId, Integer receiverId, BigDecimal amount,
             String currency, String note, String idempotencyKey, String fingerprint) {
         Transaction t = new Transaction();

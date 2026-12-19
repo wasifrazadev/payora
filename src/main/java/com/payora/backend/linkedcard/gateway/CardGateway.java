@@ -7,4 +7,6 @@ public interface CardGateway {
     String tokenize(CardDetails details);
     
     ChargeResult charge(String token, BigDecimal amount, String reference);
+
+    ChargeResult payout(String token, BigDecimal amount, String reference);
 }

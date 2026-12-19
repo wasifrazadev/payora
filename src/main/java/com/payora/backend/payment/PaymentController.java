@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.payora.backend.common.JsonResponse;
 import com.payora.backend.payment.dto.TopUpRequest;
+import com.payora.backend.payment.dto.WithdrawRequest;
 import com.payora.backend.security.jwt.AuthenticatedUser;
 import com.payora.backend.transaction.dto.TransactionResponseDto;
 
@@ -31,5 +32,14 @@ public class PaymentController {
         @Valid @RequestBody TopUpRequest dto
     ) {
         return JsonResponse.success("Top-up successful", moneyService.topUp(usr.id(), dto.cardId(), dto.amount(), idempotencyKey));
+    }
+
+    @PostMapping("/withdraw")
+    public JsonResponse<TransactionResponseDto> withdraw(
+        @AuthenticationPrincipal AuthenticatedUser usr,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+        @Valid @RequestBody WithdrawRequest dto
+    ) {
+        return JsonResponse.success("Withdrawal successful", moneyService.withdraw(usr.id(), dto, idempotencyKey));
     }
 }
