@@ -1,0 +1,17 @@
+spring:
+  jpa:
+    show-sql: false
+  datasource:
+    hikari:
+      maximum-pool-size: 30 
+      connection-timeout: 60000
+
+app:
+  jwt:
+    secret: test-only-jwt-secret-key-0123456789abcdef
+  pin:
+    pepper: test-only-pin-pepper-0123456789
+  limits:
+    new-card-withdraw-cooldown-hours: 0
+  storage:
+    upload-dir: target/test-uploads
