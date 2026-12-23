@@ -53,3 +53,5 @@ app:
     daily-transfer: 50000.00
     daily-withdraw: 25000.00
     new-card-withdraw-cooldown-hours: 24
+  merchant:
+    auto-approve: true

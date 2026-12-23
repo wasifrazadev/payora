@@ -19,6 +19,9 @@ public class Wallet {
     @Column(name = "user_id", updatable = false)
     private Integer userId;
 
+    @Column(name = "merchant_id", updatable = false)
+    private Long merchantId;
+
     @Column(name = "system_code", length = 30, updatable = false)
     private String systemCode;
 
@@ -60,6 +63,15 @@ public class Wallet {
         return w;
     }
 
+    public static Wallet forMerchant(Long merchantId, String walletNumber, String currency) {
+        Wallet w = new Wallet();
+        w.merchantId = merchantId;
+        w.type = WalletType.MERCHANT;
+        w.walletNumber = walletNumber;
+        w.currency = currency;
+        return w;
+    }
+
     public boolean isActive() { 
         return status == WalletStatus.ACTIVE; 
     }
@@ -75,7 +87,7 @@ public class Wallet {
     public void debit(BigDecimal amount) {
         checkAmount(amount);
         requireActive();
-        if (type == WalletType.USER && balance.compareTo(amount) < 0) {
+        if (type != WalletType.SYSTEM && balance.compareTo(amount) < 0) {
             throw new AppException(ErrorCode.INSUFFICIENT_BALANCE);
         }
         balance = balance.subtract(amount);
@@ -118,6 +130,11 @@ public class Wallet {
 
     public Integer getUserId() {
         return userId;
+    }
+
+
+    public Long getMerchantId() { 
+        return merchantId; 
     }
 
     public String getSystemCode() {

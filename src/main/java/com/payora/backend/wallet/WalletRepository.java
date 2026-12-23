@@ -15,6 +15,8 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
     Optional<Wallet> findByUserId(Integer userId);
 
+    Optional<Wallet> findByMerchantId(Long merchantId);
+
     Optional<Wallet> findBySystemCode(String systemCode);
 
     boolean existsByWalletNumber(String walletNumber);
@@ -25,6 +27,9 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
     @Query("select w.id from Wallet w where w.userId = :userId")
     Optional<Long> findIdByUserId(@Param("userId") Integer userId);
+
+    @Query("select w.id from Wallet w where w.merchantId = :merchantId")
+    Optional<Long> findIdByMerchantId(@Param("merchantId") Long merchantId);
 
     @Query("select w.id from Wallet w where w.systemCode = :code")
     Optional<Long> findIdBySystemCode(@Param("code") String code);

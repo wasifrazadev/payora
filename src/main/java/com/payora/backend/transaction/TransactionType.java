@@ -4,5 +4,7 @@ public enum TransactionType {
     TOPUP, 
     TRANSFER, 
     WITHDRAWAL, 
-    REVERSAL 
+    REVERSAL, 
+    MERCHANT_DEPOSIT, 
+    MERCHANT_WITHDRAWAL
 }

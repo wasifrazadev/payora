@@ -23,6 +23,7 @@ import com.payora.backend.common.PageResponse;
 import com.payora.backend.common.exception.AppException;
 import com.payora.backend.linkedcard.CardService;
 import com.payora.backend.linkedcard.CardSummary;
+import com.payora.backend.merchant.MerchantService;
 import com.payora.backend.transaction.dto.CounterpartyDto;
 import com.payora.backend.transaction.dto.TransactionItemDto;
 import com.payora.backend.user.UserService;
@@ -39,19 +40,21 @@ public class TransactionQueryService {
     private final WalletService walletService;
     private final UserService userService;
     private final CardService cardService;
+    private final MerchantService merchantService;
     private final HistoryProperties props;
     private final ZoneId zone;
 
     public TransactionQueryService(
         TransactionRepository transactions, LedgerEntryRepository ledgerEntries,
         WalletService walletService, UserService userService,
-        CardService cardService, HistoryProperties props
+        CardService cardService, MerchantService merchantService, HistoryProperties props
     ) {
         this.transactions = transactions;
         this.ledgerEntries = ledgerEntries;
         this.walletService = walletService;
         this.userService = userService;
         this.cardService = cardService;
+        this.merchantService = merchantService;
         this.props = props;
         this.zone = ZoneId.of(props.zone());
     }
@@ -126,6 +129,10 @@ public class TransactionQueryService {
                 .collect(Collectors.toSet());
         Map<Long, CardSummary> cards = cardService.findSummariesByIds(cardIds);
 
+        Set<Long> merchantIds = txns.stream().map(Transaction::getMerchantId).filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<Long, String> merchantNames = merchantService.findNamesByIds(merchantIds);
+
         return txns.stream().map(t -> new TransactionItemDto(
                 t.getReference(),
                 t.getType(),
@@ -134,7 +141,7 @@ public class TransactionQueryService {
                 t.getAmount(),
                 t.getCurrency(),
                 t.getStatus() == TransactionStatus.COMPLETED ? balanceAfter.get(t.getId()) : null,
-                counterpartyOf(t, me, users, cards),
+                counterpartyOf(t, me, users, cards, merchantNames),
                 t.getNote(),
                 t.getStatus() == TransactionStatus.FAILED ? t.getFailureMessage() : null,
                 t.getCreatedAt())).toList();
@@ -146,15 +153,16 @@ public class TransactionQueryService {
 
     private FlowDirection flowOf(Transaction t, Integer me) {
         return switch (t.getType()) {
-            case TOPUP -> FlowDirection.IN;
-            case WITHDRAWAL -> FlowDirection.OUT;
+            case TOPUP, MERCHANT_WITHDRAWAL -> FlowDirection.IN;
+            case WITHDRAWAL, MERCHANT_DEPOSIT -> FlowDirection.OUT;
             case TRANSFER -> t.getCreatedBy().equals(me) ? FlowDirection.OUT : FlowDirection.IN;
             case REVERSAL -> throw new IllegalStateException("REVERSAL history is not implemented yet");
         };
     }
 
-    private CounterpartyDto counterpartyOf(Transaction t, Integer me,
-                                           Map<Integer, UserLookupDto> users, Map<Long, CardSummary> cards) {
+    private CounterpartyDto counterpartyOf(Transaction t, Integer me, Map<Integer, UserLookupDto> users,
+                Map<Long, CardSummary> cards, Map<Long, String> merchantNames) {
+                    
         return switch (t.getType()) {
             case TRANSFER -> {
                 UserLookupDto other = users.get(otherParty(t, me));
@@ -165,6 +173,10 @@ public class TransactionQueryService {
                 CardSummary card = cards.get(t.getCardId());
                 yield card == null ? null
                         : new CounterpartyDto("CARD", card.brand() + " ****" + card.last4(), null, null);
+            }
+            case MERCHANT_DEPOSIT, MERCHANT_WITHDRAWAL -> {
+                String name = merchantNames.get(t.getMerchantId());
+                yield name == null ? null : new CounterpartyDto("MERCHANT", name, null, null);
             }
             case REVERSAL -> null;
         };

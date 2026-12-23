@@ -184,6 +184,35 @@ public class LedgerService {
         txn.markFailed(reason.name(), reason.getDefaultMessage());
     }
 
+    @Transactional
+    public Transaction merchantMovement(TransactionType type, Integer ownerId, Long merchantId,
+            BigDecimal amount, String idempotencyKey, String fingerprint) {
+
+        Long ownerWalletId = wallets.findIdByUserId(ownerId)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+        Long merchantWalletId = wallets.findIdByMerchantId(merchantId)
+                .orElseThrow(() -> new IllegalStateException("Merchant wallet is missing for merchant " + merchantId));
+
+        Map<Long, Wallet> locked = lockWallets(ownerWalletId, merchantWalletId);
+        Wallet ownerWallet = locked.get(ownerWalletId);
+        if (!ownerWallet.isActive() || !locked.get(merchantWalletId).isActive()) {
+            throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
+
+        Transaction txn = transactions.save(Transaction.pendingMerchantMovement(
+                type, ownerId, merchantId, amount, ownerWallet.getCurrency(), idempotencyKey, fingerprint));
+
+        List<Leg> legs = (type == TransactionType.MERCHANT_DEPOSIT)
+                ? List.of(new Leg(ownerWalletId, EntryDirection.DEBIT, amount),
+                        new Leg(merchantWalletId, EntryDirection.CREDIT, amount))
+                : List.of(new Leg(merchantWalletId, EntryDirection.DEBIT, amount),
+                        new Leg(ownerWalletId, EntryDirection.CREDIT, amount));
+        post(txn, legs);
+
+        txn.markCompleted(null);
+        return txn;
+    }
+
     // ---------------------------------------------------------------------
     // Double-entry in ledger
     // ---------------------------------------------------------------------

@@ -75,6 +75,13 @@ public enum ErrorCode {
     CARD_COOLING_OFF(HttpStatus.UNPROCESSABLE_ENTITY, "This card was added recently. Please try again later"),
     PAYOUT_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "We could not send money to this card. Your balance has not changed"),
     
+    // merchant
+    MERCHANT_NOT_FOUND(HttpStatus.NOT_FOUND, "You do not have a merchant account yet"),
+    MERCHANT_ALREADY_EXISTS(HttpStatus.CONFLICT, "You already have a merchant account"),
+    BUSINESS_NAME_TAKEN(HttpStatus.CONFLICT, "This business name is not available"),
+    MERCHANT_NOT_ACTIVE(HttpStatus.FORBIDDEN, "Your merchant account is not active"),
+    INVALID_MERCHANT_STATE(HttpStatus.CONFLICT, "This action is not allowed in the merchant's current state"),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

@@ -21,11 +21,14 @@ import com.payora.backend.linkedcard.LinkedCard;
 import com.payora.backend.linkedcard.gateway.CardGateway;
 import com.payora.backend.linkedcard.gateway.ChargeResult;
 import com.payora.backend.linkedcard.gateway.DeclineReason;
+import com.payora.backend.merchant.MerchantService;
+import com.payora.backend.merchant.dto.MerchantTransferRequest;
 import com.payora.backend.payment.dto.TransferRequest;
 import com.payora.backend.payment.dto.WithdrawRequest;
 import com.payora.backend.pin.PinVerifier;
 import com.payora.backend.transaction.Transaction;
 import com.payora.backend.transaction.TransactionStatus;
+import com.payora.backend.transaction.TransactionType;
 import com.payora.backend.transaction.dto.TransactionResponseDto;
 import com.payora.backend.user.UserService;
 import com.payora.backend.wallet.WalletProperties;
@@ -39,17 +42,19 @@ public class MoneyService {
     private final UserService userService;
     private final LedgerService ledger;
     private final CardService cardService;
+    private final MerchantService merchantService;
     private final CardGateway gateway;
     private final PinVerifier pinVerifier;
     private final WalletProperties props;
     private final LimitProperties limits;
 
     public MoneyService(UserService user, LedgerService ledger, CardService cardService,
-                        CardGateway gateway, PinVerifier verifier, WalletProperties props,
-                        LimitProperties limits) {
+                        MerchantService merchantService, CardGateway gateway, PinVerifier verifier,
+                        WalletProperties props, LimitProperties limits) {
         this.userService = user;
         this.ledger = ledger;
         this.cardService = cardService;
+        this.merchantService = merchantService;
         this.gateway = gateway;
         this.pinVerifier = verifier;
         this.props = props;
@@ -176,6 +181,16 @@ public class MoneyService {
         return TransactionResponseDto.from(ledger.completeWithdrawal(held.getId(), result.gatewayReference()));
     }
 
+    // MERCHANT MONEY FLOW
+    public TransactionResponseDto depositToMerchant(Integer ownerId, MerchantTransferRequest dto, String idempotencyKey) {
+        return moveMerchantMoney(TransactionType.MERCHANT_DEPOSIT, ownerId, dto, idempotencyKey);
+    }
+
+    public TransactionResponseDto withdrawFromMerchant(Integer ownerId, MerchantTransferRequest dto, String idempotencyKey) {
+        return moveMerchantMoney(TransactionType.MERCHANT_WITHDRAWAL, ownerId, dto, idempotencyKey);
+    }
+
+    // ---------------------------------------------------------
     /** if key is being reused, return old transaction result */
     private TransactionResponseDto replay(Transaction existing, String fingerprint) {
         if (!existing.getRequestFingerprint().equals(fingerprint)) {
@@ -198,6 +213,35 @@ public class MoneyService {
             throw new AppException(ErrorCode.CARD_COOLING_OFF,
                     "For your security, you can withdraw to this new card in about "
                             + hours + (hours == 1 ? " hour" : " hours"));
+        }
+    }
+
+    private TransactionResponseDto moveMerchantMoney(
+        TransactionType type, Integer ownerId, MerchantTransferRequest dto, String idempotencyKey
+    ) {
+        String key = validateKey(idempotencyKey);
+        BigDecimal amount = validateAmount(dto.amount());
+        String fingerprint = type + "|" + amount.toPlainString();
+
+        // 1) Replay
+        Optional<Transaction> existing = ledger.findByKey(ownerId, key);
+        if (existing.isPresent()) {
+            return replay(existing.get(), fingerprint);
+        }
+
+        // 2) Merchant should be ACTIVE
+        Long merchantId = merchantService.requireActiveMerchantId(ownerId);
+
+        // 3) PIN verification
+        pinVerifier.verify(ownerId, dto.pin());
+
+        // 4) Start transaction
+        try {
+            return TransactionResponseDto.from(
+                    ledger.merchantMovement(type, ownerId, merchantId, amount, key, fingerprint));
+        } catch (DataIntegrityViolationException e) {
+            Transaction winner = ledger.findByKey(ownerId, key).orElseThrow(() -> e);
+            return replay(winner, fingerprint);
         }
     }
 

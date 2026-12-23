@@ -28,12 +28,24 @@ public class WalletService {
         return repository.save(Wallet.forUser(userId, generateWalletNumber(), props.currency()));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Wallet createMerchantWallet(Long merchantId) {
+        return repository.save(Wallet.forMerchant(merchantId, generateWalletNumber(), props.currency()));
+    }
+
     @Transactional(readOnly = true)
     public WalletResponseDto getMyWallet(Integer userId) {
         Wallet wallet = repository.findByUserId(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
 
         return WalletResponseDto.from(wallet);
+    }
+
+    @Transactional(readOnly = true)
+    public WalletResponseDto getMerchantWallet(Long merchantId) {
+        return repository.findByMerchantId(merchantId)
+                .map(WalletResponseDto::from)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)

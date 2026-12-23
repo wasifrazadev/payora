@@ -1,6 +1,7 @@
 package com.payora.backend.wallet;
 
 public enum WalletType {
-    USER, 
+    USER,
+    MERCHANT,
     SYSTEM
 }

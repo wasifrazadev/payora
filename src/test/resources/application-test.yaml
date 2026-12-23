@@ -15,3 +15,5 @@ app:
     new-card-withdraw-cooldown-hours: 0
   storage:
     upload-dir: target/test-uploads
+  merchant:
+    auto-approve: true

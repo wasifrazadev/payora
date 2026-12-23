@@ -73,6 +73,9 @@ public class Transaction {
     @Column(name = "receiver_id", updatable = false)
     private Integer receiverId;
 
+    @Column(name = "merchant_id", updatable = false)
+    private Long merchantId;
+
     @Column(length = 100, updatable = false)
     private String note;
 
@@ -120,6 +123,24 @@ public class Transaction {
         t.createdBy = senderId;
         t.receiverId = receiverId;
         t.note = note;
+        t.idempotencyKey = idempotencyKey;
+        t.requestFingerprint = fingerprint;
+        return t;
+    }
+
+    public static Transaction pendingMerchantMovement(TransactionType type, Integer ownerId, Long merchantId,
+            BigDecimal amount, String currency, String idempotencyKey, String fingerprint) {
+        if (type != TransactionType.MERCHANT_DEPOSIT && type != TransactionType.MERCHANT_WITHDRAWAL) {
+            throw new IllegalArgumentException("Not a merchant movement: " + type);
+        }
+        Transaction t = new Transaction();
+        t.reference = generateReference();
+        t.type = type;
+        t.status = TransactionStatus.PENDING;
+        t.amount = amount;
+        t.currency = currency;
+        t.createdBy = ownerId;
+        t.merchantId = merchantId;
         t.idempotencyKey = idempotencyKey;
         t.requestFingerprint = fingerprint;
         return t;
@@ -213,6 +234,10 @@ public class Transaction {
 
     public Integer getReceiverId() {
         return receiverId;
+    }
+
+    public Long getMerchantId() {
+        return merchantId;
     }
 
     public String getNote() {
