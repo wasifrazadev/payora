@@ -81,6 +81,12 @@ public enum ErrorCode {
     BUSINESS_NAME_TAKEN(HttpStatus.CONFLICT, "This business name is not available"),
     MERCHANT_NOT_ACTIVE(HttpStatus.FORBIDDEN, "Your merchant account is not active"),
     INVALID_MERCHANT_STATE(HttpStatus.CONFLICT, "This action is not allowed in the merchant's current state"),
+    
+    // api keys
+    INVALID_API_KEY(HttpStatus.UNAUTHORIZED, "Invalid API key"),
+    API_KEY_REVOKED(HttpStatus.UNAUTHORIZED, "This API key has been revoked"),
+    API_KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "API key not found"),
+    API_KEY_LIMIT_REACHED(HttpStatus.BAD_REQUEST, "API key limit reached. Revoke an unused key to create a new one"),
 
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");

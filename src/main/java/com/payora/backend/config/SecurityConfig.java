@@ -1,8 +1,8 @@
 package com.payora.backend.config;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,6 +17,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
+import com.payora.backend.apikey.ApiKeyService;
+import com.payora.backend.security.apikey.ApiKeyAuthFilter;
 import com.payora.backend.security.handler.RestAccessDeniedHandler;
 import com.payora.backend.security.handler.RestAuthenticationEntryPoint;
 import com.payora.backend.security.jwt.JwtAuthFilter;
@@ -34,7 +36,36 @@ public class SecurityConfig {
             "/error"
     };
 
+    /**
+     * Chain for the merchant API. It only matches /api/v1/merchant-api/**, is checked first, and
+     * accepts API keys only: a user JWT is not valid here, and an API key is not valid anywhere else.
+     */
     @Bean
+    @Order(1)
+    public SecurityFilterChain merchantApiFilterChain(
+            HttpSecurity http,
+            ApiKeyService apiKeyService,
+            RestAuthenticationEntryPoint entryPoint,
+            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+
+        http
+                .securityMatcher("/api/v1/merchant-api/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                // No CORS configuration on purpose: secret API keys must never be used from a browser.
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("MERCHANT_API"))
+                .addFilterBefore(new ApiKeyAuthFilter(apiKeyService), UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtService jwtService,

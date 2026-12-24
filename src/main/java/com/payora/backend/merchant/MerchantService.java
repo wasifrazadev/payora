@@ -104,6 +104,26 @@ public class MerchantService {
                 .collect(Collectors.toMap(Merchant::getId, Merchant::getBusinessName));
     }
 
+    /** Merchant id of the owner, whatever the merchant status is (used for read and revoke actions). */
+    @Transactional(readOnly = true)
+    public Long getMerchantId(Integer ownerId) {
+        return findByOwner(ownerId).getId();
+    }
+
+    /** Throws unless the merchant exists and is ACTIVE. Used on every merchant API request. */
+    @Transactional(readOnly = true)
+    public void requireActive(Long merchantId) {
+        Merchant merchant = findById(merchantId);
+        if (!merchant.isActive()) {
+            throw new AppException(ErrorCode.MERCHANT_NOT_ACTIVE, inactiveMessage(merchant));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public MerchantResponseDto getById(Long merchantId) {
+        return toDto(findById(merchantId), walletService.getMerchantWallet(merchantId));
+    }
+
     // ------------------------------------------------------------
     // Admin functions
     // ------------------------------------------------------------

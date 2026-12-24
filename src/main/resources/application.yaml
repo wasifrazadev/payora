@@ -55,3 +55,6 @@ app:
     new-card-withdraw-cooldown-hours: 24
   merchant:
     auto-approve: true
+  apikey:
+    max-keys-per-merchant: 5
+    last-used-throttle-seconds: 60    # last_used_at is written at most once per this many seconds per key
