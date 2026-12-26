@@ -19,6 +19,9 @@ import org.testcontainers.utility.DockerImageName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.payora.backend.apikey.ApiKeyService;
+import com.payora.backend.apikey.dto.ApiKeyCreatedDto;
+import com.payora.backend.apikey.dto.CreateApiKeyRequest;
 import com.payora.backend.auth.AuthService;
 import com.payora.backend.auth.dto.SignupRequest;
 import com.payora.backend.common.ErrorCode;
@@ -90,6 +93,7 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected WalletService walletService;
     @Autowired protected TransactionQueryService queryService;
     @Autowired protected MerchantService merchantService;
+    @Autowired protected ApiKeyService apiKeyService;
     @Autowired protected JdbcTemplate jdbc;
 
     // ------------------------------------------------------------------ helpers
@@ -192,5 +196,9 @@ public abstract class AbstractIntegrationTest {
     protected String rawMerchantMove(TransactionType type, TestUser owner, String amount) {
         ledgerService.merchantMovement(type, owner.id(), merchantIdOf(owner), money(amount), newKey(), "fp");
         return "ok";
+    }
+
+    protected ApiKeyCreatedDto createApiKey(TestUser owner) {
+        return apiKeyService.create(owner.id(), new CreateApiKeyRequest("Test key", PIN));
     }
 }

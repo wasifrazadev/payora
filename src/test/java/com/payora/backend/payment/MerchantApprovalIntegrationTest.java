@@ -52,4 +52,15 @@ class MerchantApprovalIntegrationTest extends AbstractIntegrationTest {
         assertThat(resubmitted.status()).isEqualTo(MerchantStatus.PENDING);
         assertThat(resubmitted.statusReason()).isNull();
     }
+
+    @Test
+    void aPendingMerchantCannotCreateApiKeys_untilItIsApproved() {
+        TestUser owner = newUser();
+        registerMerchant(owner);
+
+        assertError(ErrorCode.MERCHANT_NOT_ACTIVE, () -> createApiKey(owner));
+
+        merchantService.approve(merchantIdOf(owner));
+        assertThat(createApiKey(owner).key()).startsWith("payora_sk_");
+    }
 }
