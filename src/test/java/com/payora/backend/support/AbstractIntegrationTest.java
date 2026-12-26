@@ -25,6 +25,9 @@ import com.payora.backend.common.ErrorCode;
 import com.payora.backend.common.exception.AppException;
 import com.payora.backend.linkedcard.CardService;
 import com.payora.backend.linkedcard.dto.AddCardRequest;
+import com.payora.backend.merchant.MerchantService;
+import com.payora.backend.merchant.dto.MerchantTransferRequest;
+import com.payora.backend.merchant.dto.RegisterMerchantRequest;
 import com.payora.backend.payment.LedgerService;
 import com.payora.backend.payment.MoneyService;
 import com.payora.backend.payment.dto.TransferRequest;
@@ -33,6 +36,7 @@ import com.payora.backend.pin.PinService;
 import com.payora.backend.pin.dto.SetPinRequest;
 import com.payora.backend.transaction.TransactionFilter;
 import com.payora.backend.transaction.TransactionQueryService;
+import com.payora.backend.transaction.TransactionType;
 import com.payora.backend.transaction.dto.TransactionItemDto;
 import com.payora.backend.transaction.dto.TransactionResponseDto;
 import com.payora.backend.user.dto.UserResponseDto;
@@ -85,6 +89,7 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected LedgerService ledgerService;
     @Autowired protected WalletService walletService;
     @Autowired protected TransactionQueryService queryService;
+    @Autowired protected MerchantService merchantService;
     @Autowired protected JdbcTemplate jdbc;
 
     // ------------------------------------------------------------------ helpers
@@ -160,5 +165,32 @@ public abstract class AbstractIntegrationTest {
                 WHERE w.balance <> COALESCE(l.s, 0)
                 """, Long.class);
         assertThat(drifted).as("jin wallets ka balance unke ledger se alag hai").isEmpty();
+    }
+
+    protected void registerMerchant(TestUser owner) {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        merchantService.register(owner.id(),
+                new RegisterMerchantRequest("Shop " + suffix, "support@" + suffix + ".test", null, null));
+    }
+
+    protected Long merchantIdOf(TestUser owner) {
+        return scalar("SELECT id FROM merchants WHERE owner_id = ?", owner.id());
+    }
+
+    protected BigDecimal merchantBalanceOf(TestUser owner) {
+        return merchantService.getMine(owner.id()).wallet().balance();
+    }
+
+    protected TransactionResponseDto depositToMerchant(TestUser owner, String amount) {
+        return moneyService.depositToMerchant(owner.id(), new MerchantTransferRequest(money(amount), PIN), newKey());
+    }
+
+    protected TransactionResponseDto withdrawFromMerchant(TestUser owner, String amount) {
+        return moneyService.withdrawFromMerchant(owner.id(), new MerchantTransferRequest(money(amount), PIN), newKey());
+    }
+
+    protected String rawMerchantMove(TransactionType type, TestUser owner, String amount) {
+        ledgerService.merchantMovement(type, owner.id(), merchantIdOf(owner), money(amount), newKey(), "fp");
+        return "ok";
     }
 }

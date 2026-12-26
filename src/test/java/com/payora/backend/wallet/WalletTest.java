@@ -63,4 +63,13 @@ class WalletTest {
         gateway.debit(new BigDecimal("100.00"));
         assertThat(gateway.getBalance()).isEqualByComparingTo("-100.00");
     }
+
+    @Test
+    void merchantWallet_cannotGoBelowZero() {
+        Wallet wallet = Wallet.forMerchant(1L, "123456789012", "PKR");
+
+        assertThatThrownBy(() -> wallet.debit(new BigDecimal("1.00")))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_BALANCE));
+    }
 }
