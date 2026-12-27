@@ -35,6 +35,11 @@ import com.payora.backend.payment.LedgerService;
 import com.payora.backend.payment.MoneyService;
 import com.payora.backend.payment.dto.TransferRequest;
 import com.payora.backend.payment.dto.WithdrawRequest;
+import com.payora.backend.paymentrequest.CheckoutService;
+import com.payora.backend.paymentrequest.PaymentRequestService;
+import com.payora.backend.paymentrequest.dto.CreatePaymentRequest;
+import com.payora.backend.paymentrequest.dto.PaymentDto;
+import com.payora.backend.paymentrequest.dto.PaymentReceiptDto;
 import com.payora.backend.pin.PinService;
 import com.payora.backend.pin.dto.SetPinRequest;
 import com.payora.backend.transaction.TransactionFilter;
@@ -94,6 +99,8 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected TransactionQueryService queryService;
     @Autowired protected MerchantService merchantService;
     @Autowired protected ApiKeyService apiKeyService;
+    @Autowired protected PaymentRequestService paymentRequestService;
+    @Autowired protected CheckoutService checkoutService;
     @Autowired protected JdbcTemplate jdbc;
 
     // ------------------------------------------------------------------ helpers
@@ -200,5 +207,23 @@ public abstract class AbstractIntegrationTest {
 
     protected ApiKeyCreatedDto createApiKey(TestUser owner) {
         return apiKeyService.create(owner.id(), new CreateApiKeyRequest("Test key", PIN));
+    }
+
+    protected PaymentDto createPayment(TestUser merchantOwner, String amount) {
+        return paymentRequestService.create(merchantIdOf(merchantOwner),
+                new CreatePaymentRequest(money(amount), null, "Test order", null), newKey());
+    }
+
+    protected PaymentReceiptDto pay(TestUser customer, String paymentReference) {
+        return checkoutService.pay(customer.id(), paymentReference, PIN, newKey());
+    }
+
+    protected BigDecimal feeWalletBalance() {
+        return jdbc.queryForObject("SELECT balance FROM wallets WHERE system_code = 'FEE_REVENUE'", BigDecimal.class);
+    }
+
+    protected void setPaymentFee(String percent, String fixed) {
+        jdbc.update("UPDATE platform_settings SET payment_fee_percent = ?, payment_fee_fixed = ? WHERE id = 1",
+                new BigDecimal(percent), new BigDecimal(fixed));
     }
 }

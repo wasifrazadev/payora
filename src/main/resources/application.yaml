@@ -63,5 +63,5 @@ app:
     min-amount: 1.00
     max-amount: 100000.00
     checkout-base-url: ${CHECKOUT_BASE_URL:http://localhost:3000/pay}
-    allow-insecure-return-urls: false      # set to true only in development (allows http://localhost)
+    allow-insecure-return-urls: true      # set to true only in development (allows http://localhost)
     expiry-job-enabled: true

@@ -10,6 +10,7 @@ import org.springframework.test.context.TestPropertySource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.payora.backend.common.ErrorCode;
+import com.payora.backend.paymentrequest.dto.PaymentDto;
 import com.payora.backend.support.AbstractIntegrationTest;
 import com.payora.backend.support.Concurrent;
 
@@ -62,6 +63,25 @@ class DailyLimitIntegrationTest extends AbstractIntegrationTest {
 
         withdraw(user, user.cardId(), "1000");
         assertThat(balanceOf(user.id())).isEqualByComparingTo("500");
+        assertLedgerIsSound();
+    }
+
+    @Test
+    void payments_shareTheDailyLimitWithTransfers() {
+        TestUser owner = newUser();
+        registerMerchant(owner);
+        TestUser customer = newUser();
+        TestUser friend = newUser();
+        topUp(customer, "3000");
+
+        transfer(customer, friend, "600");
+        PaymentDto tooMuch = createPayment(owner, "600");
+        assertError(ErrorCode.DAILY_LIMIT_EXCEEDED, () -> pay(customer, tooMuch.reference()));
+
+        PaymentDto fits = createPayment(owner, "400");
+        pay(customer, fits.reference());                         // exactly the remaining limit
+
+        assertThat(balanceOf(customer.id())).isEqualByComparingTo("2000");
         assertLedgerIsSound();
     }
 }
