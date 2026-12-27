@@ -46,10 +46,11 @@ final class TransactionSpecs {
             Predicate transfer = cb.equal(root.get("type"), TransactionType.TRANSFER);
             Predicate merchantDeposit = cb.equal(root.get("type"), TransactionType.MERCHANT_DEPOSIT);
             Predicate merchantWithdrawal = cb.equal(root.get("type"), TransactionType.MERCHANT_WITHDRAWAL);
+            Predicate payment = cb.equal(root.get("type"), TransactionType.PAYMENT);
 
             return direction == FlowDirection.IN
                     ? cb.or(cb.and(topUp, mine), cb.and(transfer, toMe), cb.and(merchantWithdrawal, mine))
-                    : cb.or(cb.and(withdrawal, mine), cb.and(transfer, mine), cb.and(merchantDeposit, mine));
+                    : cb.or(cb.and(withdrawal, mine), cb.and(transfer, mine), cb.and(merchantDeposit, mine), cb.and(payment, mine));
         };
     }
 }

@@ -148,6 +148,16 @@ public class MerchantService {
         findById(merchantId).reactivate();
     }
 
+    @Transactional(readOnly = true)
+    public boolean isActive(Long merchantId) {
+        return findById(merchantId).isActive();
+    }
+
+    @Transactional(readOnly = true)
+    public Integer getOwnerId(Long merchantId) {
+        return findById(merchantId).getOwnerId();
+    }
+
     // ------------------------------------------------------------
     // Helper functions
     // ------------------------------------------------------------

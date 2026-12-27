@@ -58,3 +58,10 @@ app:
   apikey:
     max-keys-per-merchant: 5
     last-used-throttle-seconds: 60    # last_used_at is written at most once per this many seconds per key
+  payment:
+    expiry-minutes: 30
+    min-amount: 1.00
+    max-amount: 100000.00
+    checkout-base-url: ${CHECKOUT_BASE_URL:http://localhost:3000/pay}
+    allow-insecure-return-urls: false      # set to true only in development (allows http://localhost)
+    expiry-job-enabled: true

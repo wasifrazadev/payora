@@ -17,3 +17,6 @@ app:
     upload-dir: target/test-uploads
   merchant:
     auto-approve: true
+  payment:
+    allow-insecure-return-urls: true
+    expiry-job-enabled: false      # tests expire payments explicitly, so no job runs in the background

@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,6 +14,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.payora.backend.common.ErrorCode;
@@ -30,6 +33,10 @@ import com.payora.backend.wallet.WalletRepository;
 public class LedgerService {
 
     private static final String GATEWAY_CODE = "GATEWAY";
+    private static final String FEE_CODE = "FEE_REVENUE";
+
+    // Money a user sends to other people or merchants shares one daily limit
+    private static final List<TransactionType> SPENDING_TYPES = List.of(TransactionType.TRANSFER, TransactionType.PAYMENT);
 
     private final TransactionRepository transactions;
     private final LedgerEntryRepository entries;
@@ -112,7 +119,7 @@ public class LedgerService {
         }
 
         // check daily limits
-        enforceDailyLimit(senderId, TransactionType.TRANSFER, amount, limits.dailyTransfer(), currency, "send");
+        enforceDailyLimit(senderId, SPENDING_TYPES, amount, limits.dailyTransfer(), currency, "spend");
 
         Transaction txn = transactions.save(Transaction.pendingTransfer(
                 senderId, receiverId, amount, currency, note, idempotencyKey, fingerprint));
@@ -140,7 +147,7 @@ public class LedgerService {
             throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
         }
 
-        enforceDailyLimit(userId, TransactionType.WITHDRAWAL, amount, limits.dailyWithdraw(),
+        enforceDailyLimit(userId, List.of(TransactionType.WITHDRAWAL), amount, limits.dailyWithdraw(),
                 wallet.getCurrency(), "withdraw");
 
         Transaction txn = transactions.save(Transaction.pendingWithdrawal(
@@ -213,6 +220,55 @@ public class LedgerService {
         return txn;
     }
 
+    /**
+     * Moves money for a merchant payment: payer pays {@code amount}, merchant receives {@code net},
+     * the platform fee wallet receives {@code fee} (only when the fee is above zero).
+     * Must run inside the caller's transaction, which has already locked the payment row.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Transaction recordPayment(Integer payerId, Long merchantId, BigDecimal amount, BigDecimal fee,
+                BigDecimal net, String idempotencyKey, String fingerprint) {
+
+        Long payerWalletId = wallets.findIdByUserId(payerId)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+        Long merchantWalletId = wallets.findIdByMerchantId(merchantId)
+                .orElseThrow(() -> new IllegalStateException("Merchant wallet is missing for merchant " + merchantId));
+
+        boolean hasFee = fee.signum() > 0;
+        Long feeWalletId = hasFee
+                ? wallets.findIdBySystemCode(FEE_CODE)
+                        .orElseThrow(() -> new IllegalStateException("FEE_REVENUE wallet is missing"))
+                : null;
+
+        Map<Long, Wallet> locked = hasFee
+                ? lockWallets(payerWalletId, merchantWalletId, feeWalletId)
+                : lockWallets(payerWalletId, merchantWalletId);
+
+        Wallet payer = locked.get(payerWalletId);
+        if (!payer.isActive()) {
+                throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
+        if (!locked.get(merchantWalletId).isActive()) {
+                throw new AppException(ErrorCode.MERCHANT_NOT_ACTIVE, "This merchant cannot accept payments right now");
+        }
+
+        enforceDailyLimit(payerId, SPENDING_TYPES, amount, limits.dailyTransfer(), payer.getCurrency(), "spend");
+
+        Transaction txn = transactions.save(Transaction.pendingPayment(
+                payerId, merchantId, amount, payer.getCurrency(), idempotencyKey, fingerprint));
+
+        List<Leg> legs = new ArrayList<>();
+        legs.add(new Leg(payerWalletId, EntryDirection.DEBIT, amount));
+        legs.add(new Leg(merchantWalletId, EntryDirection.CREDIT, net));
+        if (hasFee) {
+                legs.add(new Leg(feeWalletId, EntryDirection.CREDIT, fee));
+        }
+        post(txn, legs); // checks that debits equal credits
+
+        txn.markCompleted(null);
+        return txn;
+    }
+
     // ---------------------------------------------------------------------
     // Double-entry in ledger
     // ---------------------------------------------------------------------
@@ -250,12 +306,12 @@ public class LedgerService {
         return locked;
     }
 
-    private void enforceDailyLimit(Integer userId, TransactionType type, BigDecimal amount,
+    private void enforceDailyLimit(Integer userId, Collection<TransactionType> types, BigDecimal amount,
                                 BigDecimal limit, String currency, String verb) {
         ZoneId zone = limits.zoneId();
         Instant since = LocalDate.now(zone).atStartOfDay(zone).toInstant();
 
-        BigDecimal used = transactions.sumAmountSince(userId, type,
+        BigDecimal used = transactions.sumAmountSince(userId, types,
                 List.of(TransactionStatus.PENDING, TransactionStatus.COMPLETED), since);
         BigDecimal remaining = limit.subtract(used == null ? BigDecimal.ZERO : used).max(BigDecimal.ZERO);
 

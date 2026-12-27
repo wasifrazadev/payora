@@ -146,6 +146,21 @@ public class Transaction {
         return t;
     }
 
+    public static Transaction pendingPayment(Integer payerId, Long merchantId, BigDecimal amount, String currency,
+            String idempotencyKey, String fingerprint) {
+        Transaction t = new Transaction();
+        t.reference = generateReference();
+        t.type = TransactionType.PAYMENT;
+        t.status = TransactionStatus.PENDING;
+        t.amount = amount;
+        t.currency = currency;
+        t.createdBy = payerId;
+        t.merchantId = merchantId;
+        t.idempotencyKey = idempotencyKey;
+        t.requestFingerprint = fingerprint;
+        return t;
+    }
+
     private static String generateReference() {
         StringBuilder sb = new StringBuilder("TXN-");
         for (int i = 0; i < 12; i++) {

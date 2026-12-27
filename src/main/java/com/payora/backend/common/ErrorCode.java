@@ -88,6 +88,16 @@ public enum ErrorCode {
     API_KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "API key not found"),
     API_KEY_LIMIT_REACHED(HttpStatus.BAD_REQUEST, "API key limit reached. Revoke an unused key to create a new one"),
 
+    // payments
+    PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Payment not found"),
+    PAYMENT_ALREADY_PAID(HttpStatus.CONFLICT, "This payment has already been paid"),
+    PAYMENT_CANCELLED(HttpStatus.CONFLICT, "This payment was cancelled"),
+    PAYMENT_EXPIRED(HttpStatus.GONE, "This payment has expired"),
+    PAYMENT_NOT_CANCELLABLE(HttpStatus.CONFLICT, "A paid payment cannot be cancelled. Refund it instead"),
+    PAYMENT_ORDER_EXISTS(HttpStatus.CONFLICT, "A payment for this order already exists"),
+    OWN_MERCHANT_PAYMENT(HttpStatus.BAD_REQUEST, "You cannot pay your own merchant account"),
+    INVALID_RETURN_URL(HttpStatus.BAD_REQUEST, "Return URL must be a valid https URL"),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

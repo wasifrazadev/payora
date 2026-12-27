@@ -23,12 +23,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
 
     @Query("""
         select sum(t.amount) from Transaction t
-        where t.createdBy = :userId and t.type = :type
+        where t.createdBy = :userId and t.type in :types
         and t.status in :statuses and t.createdAt >= :since
     """)
     BigDecimal sumAmountSince(
         @Param("userId") Integer userId,
-        @Param("type") TransactionType type,
+        @Param("types") Collection<TransactionType> types,
         @Param("statuses") Collection<TransactionStatus> statuses,
         @Param("since") Instant since
     );

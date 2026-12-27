@@ -154,7 +154,7 @@ public class TransactionQueryService {
     private FlowDirection flowOf(Transaction t, Integer me) {
         return switch (t.getType()) {
             case TOPUP, MERCHANT_WITHDRAWAL -> FlowDirection.IN;
-            case WITHDRAWAL, MERCHANT_DEPOSIT -> FlowDirection.OUT;
+            case WITHDRAWAL, MERCHANT_DEPOSIT, PAYMENT  -> FlowDirection.OUT;
             case TRANSFER -> t.getCreatedBy().equals(me) ? FlowDirection.OUT : FlowDirection.IN;
             case REVERSAL -> throw new IllegalStateException("REVERSAL history is not implemented yet");
         };
@@ -174,7 +174,7 @@ public class TransactionQueryService {
                 yield card == null ? null
                         : new CounterpartyDto("CARD", card.brand() + " ****" + card.last4(), null, null);
             }
-            case MERCHANT_DEPOSIT, MERCHANT_WITHDRAWAL -> {
+            case MERCHANT_DEPOSIT, MERCHANT_WITHDRAWAL, PAYMENT  -> {
                 String name = merchantNames.get(t.getMerchantId());
                 yield name == null ? null : new CounterpartyDto("MERCHANT", name, null, null);
             }
