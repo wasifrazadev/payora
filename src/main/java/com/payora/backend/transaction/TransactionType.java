@@ -7,5 +7,6 @@ public enum TransactionType {
     REVERSAL, 
     MERCHANT_DEPOSIT, 
     MERCHANT_WITHDRAWAL,
-    PAYMENT
+    PAYMENT,
+    REFUND
 }

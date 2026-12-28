@@ -217,7 +217,7 @@ public class PaymentRequestService {
         String checkoutUrl = effective == PaymentStatus.CREATED
                 ? props.checkoutBaseUrl() + "/" + p.getReference() : null;
         return new PaymentDto(p.getReference(), p.getOrderId(), p.getDescription(), p.getAmount(),
-                p.getFeeAmount(), p.getNetAmount(), p.getCurrency(), effective, checkoutUrl, p.getReturnUrl(),
+                p.getFeeAmount(), p.getNetAmount(), p.getRefundedAmount(), p.getCurrency(), effective, checkoutUrl, p.getReturnUrl(),
                 p.getExpiresAt(), p.getPaidAt(), p.getCancelledAt(), p.getCreatedAt());
     }
 }

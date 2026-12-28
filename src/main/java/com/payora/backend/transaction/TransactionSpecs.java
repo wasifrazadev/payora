@@ -8,13 +8,17 @@ import jakarta.persistence.criteria.Predicate;
 
 final class TransactionSpecs {
 
-    private TransactionSpecs() {}
+    private TransactionSpecs() {
+    }
 
     static Specification<Transaction> visibleTo(Integer userId) {
         return (root, query, cb) -> cb.or(
-                cb.equal(root.get("createdBy"), userId),
+                // what I did myself, except merchant refunds
+                cb.and(cb.equal(root.get("createdBy"), userId),
+                        cb.notEqual(root.get("type"), TransactionType.REFUND)),
+                // what others did to me (transfers and refunds I received), once completed
                 cb.and(cb.equal(root.get("receiverId"), userId),
-                       cb.equal(root.get("status"), TransactionStatus.COMPLETED)));
+                        cb.equal(root.get("status"), TransactionStatus.COMPLETED)));
     }
 
     static Specification<Transaction> hasType(TransactionType type) {
@@ -47,10 +51,13 @@ final class TransactionSpecs {
             Predicate merchantDeposit = cb.equal(root.get("type"), TransactionType.MERCHANT_DEPOSIT);
             Predicate merchantWithdrawal = cb.equal(root.get("type"), TransactionType.MERCHANT_WITHDRAWAL);
             Predicate payment = cb.equal(root.get("type"), TransactionType.PAYMENT);
+            Predicate refund = cb.equal(root.get("type"), TransactionType.REFUND);
 
             return direction == FlowDirection.IN
-                    ? cb.or(cb.and(topUp, mine), cb.and(transfer, toMe), cb.and(merchantWithdrawal, mine))
-                    : cb.or(cb.and(withdrawal, mine), cb.and(transfer, mine), cb.and(merchantDeposit, mine), cb.and(payment, mine));
+                    ? cb.or(cb.and(topUp, mine), cb.and(transfer, toMe), cb.and(merchantWithdrawal, mine),
+                            cb.and(refund, toMe))
+                    : cb.or(cb.and(withdrawal, mine), cb.and(transfer, mine), cb.and(merchantDeposit, mine),
+                            cb.and(payment, mine));
         };
     }
 }

@@ -98,6 +98,12 @@ public enum ErrorCode {
     OWN_MERCHANT_PAYMENT(HttpStatus.BAD_REQUEST, "You cannot pay your own merchant account"),
     INVALID_RETURN_URL(HttpStatus.BAD_REQUEST, "Return URL must be a valid https URL"),
 
+    // refunds
+    REFUND_NOT_FOUND(HttpStatus.NOT_FOUND, "Refund not found"),
+    PAYMENT_NOT_REFUNDABLE(HttpStatus.CONFLICT, "Only a paid payment can be refunded"),
+    REFUND_EXCEEDS_PAYMENT(HttpStatus.UNPROCESSABLE_ENTITY, "The refund is more than what is left to refund on this payment"),
+    INSUFFICIENT_MERCHANT_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Your merchant wallet balance is too low for this refund. Deposit funds and try again"),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

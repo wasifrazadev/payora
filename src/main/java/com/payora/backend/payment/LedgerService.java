@@ -269,6 +269,42 @@ public class LedgerService {
         return txn;
     }
 
+    /**
+     * Moves money back from the merchant wallet to the customer wallet. Must run inside the caller's
+     * transaction, which has already locked the payment row (lock order: payment first, then wallets).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Transaction recordRefund(Integer ownerId, Integer customerId, Long merchantId, BigDecimal amount,
+                 String idempotencyKey, String fingerprint) {
+
+        Long merchantWalletId = wallets.findIdByMerchantId(merchantId)
+                .orElseThrow(() -> new IllegalStateException("Merchant wallet is missing for merchant " + merchantId));
+        Long customerWalletId = wallets.findIdByUserId(customerId)
+                .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
+
+        Map<Long, Wallet> locked = lockWallets(merchantWalletId, customerWalletId);
+        Wallet merchantWallet = locked.get(merchantWalletId);
+        if (!merchantWallet.isActive()) {
+                throw new AppException(ErrorCode.WALLET_NOT_ACTIVE);
+        }
+        // The wallets are locked, so this check cannot be beaten by a parallel withdrawal
+        if (merchantWallet.getBalance().compareTo(amount) < 0) {
+                throw new AppException(ErrorCode.INSUFFICIENT_MERCHANT_BALANCE);
+        }
+
+        Transaction txn = transactions.save(Transaction.pendingRefund(
+                ownerId, customerId, merchantId, amount, merchantWallet.getCurrency(), idempotencyKey, fingerprint));
+
+        post(txn, List.of(
+                new Leg(merchantWalletId, EntryDirection.DEBIT, amount),
+                // refund = true: money going back to a customer is accepted even by a frozen wallet
+                new Leg(customerWalletId, EntryDirection.CREDIT, amount, true)
+        ));
+
+        txn.markCompleted(null);
+        return txn;
+    }
+
     // ---------------------------------------------------------------------
     // Double-entry in ledger
     // ---------------------------------------------------------------------

@@ -78,6 +78,9 @@ public class PaymentRequest {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "refunded_amount", nullable = false, precision = 19, scale = 2)
+    private BigDecimal refundedAmount = BigDecimal.ZERO;
+
     protected PaymentRequest() {
     }
 
@@ -128,7 +131,7 @@ public class PaymentRequest {
         switch (effectiveStatus(now)) {
             case CREATED -> {
             }
-            case PAID -> throw new AppException(ErrorCode.PAYMENT_ALREADY_PAID);
+            case PAID, PARTIALLY_REFUNDED, REFUNDED -> throw new AppException(ErrorCode.PAYMENT_ALREADY_PAID);
             case CANCELLED -> throw new AppException(ErrorCode.PAYMENT_CANCELLED);
             case EXPIRED -> throw new AppException(ErrorCode.PAYMENT_EXPIRED);
         }
@@ -154,8 +157,29 @@ public class PaymentRequest {
             }
             case CANCELLED, EXPIRED -> {
             }
-            case PAID -> throw new AppException(ErrorCode.PAYMENT_NOT_CANCELLABLE);
+            case PAID, PARTIALLY_REFUNDED, REFUNDED -> throw new AppException(ErrorCode.PAYMENT_NOT_CANCELLABLE);
         }
+    }
+
+    /**
+     * Records a refund. Throws unless the payment was paid and the amount fits in
+     * what is left.
+     */
+    public void applyRefund(BigDecimal refundAmount) {
+        switch (status) {
+            case PAID, PARTIALLY_REFUNDED -> {
+            }
+            case REFUNDED -> throw new AppException(ErrorCode.REFUND_EXCEEDS_PAYMENT,
+                    "This payment has already been fully refunded");
+            case CREATED, CANCELLED, EXPIRED -> throw new AppException(ErrorCode.PAYMENT_NOT_REFUNDABLE);
+        }
+        BigDecimal remaining = getRefundableAmount();
+        if (refundAmount.compareTo(remaining) > 0) {
+            throw new AppException(ErrorCode.REFUND_EXCEEDS_PAYMENT,
+                    "You can refund at most " + remaining.toPlainString() + " " + currency + " more on this payment");
+        }
+        refundedAmount = refundedAmount.add(refundAmount);
+        status = refundedAmount.compareTo(amount) == 0 ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
     }
 
     public Long getId() {
@@ -220,5 +244,17 @@ public class PaymentRequest {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Integer getPaidBy() {
+        return paidBy;
+    }
+
+    public BigDecimal getRefundedAmount() {
+        return refundedAmount;
+    }
+
+    public BigDecimal getRefundableAmount() {
+        return amount.subtract(refundedAmount);
     }
 }

@@ -16,6 +16,7 @@ public record PaymentDto(
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal fee,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal netAmount,
+        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal refundedAmount,
         String currency,
         PaymentStatus status,
         String checkoutUrl,          // only while the payment can still be paid
