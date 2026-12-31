@@ -42,6 +42,9 @@ import com.payora.backend.paymentrequest.dto.PaymentDto;
 import com.payora.backend.paymentrequest.dto.PaymentReceiptDto;
 import com.payora.backend.pin.PinService;
 import com.payora.backend.pin.dto.SetPinRequest;
+import com.payora.backend.refund.RefundService;
+import com.payora.backend.refund.dto.CreateRefundRequest;
+import com.payora.backend.refund.dto.RefundDto;
 import com.payora.backend.transaction.TransactionFilter;
 import com.payora.backend.transaction.TransactionQueryService;
 import com.payora.backend.transaction.TransactionType;
@@ -101,6 +104,7 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected ApiKeyService apiKeyService;
     @Autowired protected PaymentRequestService paymentRequestService;
     @Autowired protected CheckoutService checkoutService;
+    @Autowired protected RefundService refundService;
     @Autowired protected JdbcTemplate jdbc;
 
     // ------------------------------------------------------------------ helpers
@@ -176,6 +180,13 @@ public abstract class AbstractIntegrationTest {
                 WHERE w.balance <> COALESCE(l.s, 0)
                 """, Long.class);
         assertThat(drifted).as("jin wallets ka balance unke ledger se alag hai").isEmpty();
+
+        List<Long> refundDrift = jdbc.queryForList("""
+                SELECT p.id FROM payment_requests p
+                LEFT JOIN (SELECT payment_id, SUM(amount) s FROM refunds GROUP BY payment_id) r ON r.payment_id = p.id
+                WHERE p.refunded_amount <> COALESCE(r.s, 0)
+                """, Long.class);
+        assertThat(refundDrift).as("payments whose refunded amount differs from the sum of their refunds").isEmpty();
     }
 
     protected void registerMerchant(TestUser owner) {
@@ -225,5 +236,17 @@ public abstract class AbstractIntegrationTest {
     protected void setPaymentFee(String percent, String fixed) {
         jdbc.update("UPDATE platform_settings SET payment_fee_percent = ?, payment_fee_fixed = ? WHERE id = 1",
                 new BigDecimal(percent), new BigDecimal(fixed));
+    }
+
+    protected RefundDto refund(TestUser merchantOwner, String paymentReference, String amount) {
+        return refundService.create(merchantIdOf(merchantOwner), paymentReference,
+                new CreateRefundRequest(money(amount), "Test refund"), newKey());
+    }
+
+    /** Creates a payment for the merchant and lets the customer pay it. */
+    protected PaymentDto paidPayment(TestUser merchantOwner, TestUser customer, String amount) {
+        PaymentDto payment = createPayment(merchantOwner, amount);
+        pay(customer, payment.reference());
+        return payment;
     }
 }

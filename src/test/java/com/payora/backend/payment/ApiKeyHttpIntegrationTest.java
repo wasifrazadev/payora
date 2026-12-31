@@ -89,12 +89,12 @@ class ApiKeyHttpIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.data.code").value("INVALID_API_KEY"));
 
-        mvc.perform(get("/api/v1/user/me").header(AUTHORIZATION, bearer(key)))
+        mvc.perform(get("/api/v1/users/me").header(AUTHORIZATION, bearer(key)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.data.code").value("INVALID_TOKEN"));
 
         // sanity check: the same JWT works on a normal endpoint
-        mvc.perform(get("/api/v1/user/me").header(AUTHORIZATION, bearer(jwtOf(owner))))
+        mvc.perform(get("/api/v1/users/me").header(AUTHORIZATION, bearer(jwtOf(owner))))
                 .andExpect(status().isOk());
     }
 
