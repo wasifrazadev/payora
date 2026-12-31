@@ -20,3 +20,12 @@ app:
   payment:
     allow-insecure-return-urls: true
     expiry-job-enabled: false      # tests expire payments explicitly, so no job runs in the background
+  webhook:
+    encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    allow-local-targets: true
+    delivery-job-enabled: false       # tests call the delivery worker themselves
+    retry-delays: 0s,0s               # 3 attempts in total, no waiting between them
+    connect-timeout-seconds: 2
+    response-timeout-seconds: 2
+    total-timeout-seconds: 4
+

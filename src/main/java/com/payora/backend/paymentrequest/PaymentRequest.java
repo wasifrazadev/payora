@@ -145,6 +145,14 @@ public class PaymentRequest {
         this.transactionId = transactionId;
     }
 
+    /** Called by the expiry worker, under the payment's row lock, once the time is up. */
+    public void markExpired(Instant now) {
+        if (status != PaymentStatus.CREATED || expiresAt.isAfter(now)) {
+            throw new IllegalStateException("Payment " + reference + " cannot be expired now");
+        }
+        status = PaymentStatus.EXPIRED;
+    }
+
     /**
      * Cancelling twice, or cancelling an expired payment, does nothing. Only a paid
      * payment cannot be cancelled.

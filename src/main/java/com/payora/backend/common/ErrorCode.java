@@ -104,6 +104,12 @@ public enum ErrorCode {
     REFUND_EXCEEDS_PAYMENT(HttpStatus.UNPROCESSABLE_ENTITY, "The refund is more than what is left to refund on this payment"),
     INSUFFICIENT_MERCHANT_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Your merchant wallet balance is too low for this refund. Deposit funds and try again"),
 
+    // webhooks
+    WEBHOOK_NOT_CONFIGURED(HttpStatus.NOT_FOUND, "Webhook is not set up yet"),
+    INVALID_WEBHOOK_URL(HttpStatus.BAD_REQUEST, "Invalid webhook URL"),
+    WEBHOOK_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Webhook event not found"),
+    INVALID_WEBHOOK_STATE(HttpStatus.CONFLICT, "This event cannot be resent right now"),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

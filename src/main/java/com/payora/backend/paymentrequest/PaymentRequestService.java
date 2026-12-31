@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -35,6 +37,8 @@ import com.payora.backend.wallet.WalletProperties;
 @Service
 public class PaymentRequestService {
 
+    
+    private static final Logger log = LoggerFactory.getLogger(PaymentRequestService.class);
     private static final Pattern REFERENCE = Pattern.compile("^PAY-[A-Z2-9]{12}$");
     private static final BigDecimal MIN_NET = new BigDecimal("0.01");
 
@@ -45,25 +49,28 @@ public class PaymentRequestService {
     private final WalletProperties walletProps;
     private final HistoryProperties historyProps;
     private final ReturnUrlPolicy returnUrls;
+    private final PaymentExpiryService expiry;
 
     public PaymentRequestService(
-        PaymentRequestRepository repository, MerchantService merchantService,
-        FeeService feeService, PaymentProperties props,
-        WalletProperties walletProps, HistoryProperties historyProps
-    ) {
+            PaymentRequestRepository repository, MerchantService merchantService,
+            FeeService feeService, PaymentProperties props, PaymentExpiryService expiry,
+            WalletProperties walletProps, HistoryProperties historyProps) {
         this.repository = repository;
         this.merchantService = merchantService;
         this.feeService = feeService;
         this.props = props;
         this.walletProps = walletProps;
         this.historyProps = historyProps;
+        this.expiry = expiry;
         this.returnUrls = new ReturnUrlPolicy(props.allowInsecureReturnUrls());
     }
 
     // ------------------------------------------------------------ merchant side
 
-    // Not @Transactional on purpose: a unique-constraint violation must surface right here,
-    // where it can be turned into a replay or a clear error, instead of at some later commit.
+    // Not @Transactional on purpose: a unique-constraint violation must surface
+    // right here,
+    // where it can be turned into a replay or a clear error, instead of at some
+    // later commit.
     public PaymentDto create(Long merchantId, CreatePaymentRequest dto, String rawKey) {
         String key = IdempotencyKeys.require(rawKey);
         BigDecimal amount = validateAmount(dto.amount());
@@ -73,7 +80,8 @@ public class PaymentRequestService {
         String fingerprint = Fingerprints.sha256("PAYMENT", amount.toPlainString(),
                 orderId == null ? "" : orderId, description, returnUrl == null ? "" : returnUrl);
 
-        // Replay first: a retry of a request that already succeeded returns the same payment
+        // Replay first: a retry of a request that already succeeded returns the same
+        // payment
         Optional<PaymentRequest> existing = repository.findByMerchantIdAndIdempotencyKey(merchantId, key);
         if (existing.isPresent()) {
             return replay(existing.get(), fingerprint);
@@ -86,7 +94,10 @@ public class PaymentRequestService {
 
         Instant now = Instant.now();
         if (orderId != null) {
-            repository.expireStaleForOrder(merchantId, orderId, now);   // an expired payment must not block its order id
+            // an expired payment must not block its order id
+            for (String reference : repository.findStaleReferencesForOrder(merchantId, orderId, now)) {
+                expiry.expire(reference);
+            }
         }
 
         try {
@@ -96,7 +107,8 @@ public class PaymentRequestService {
             return toMerchantDto(saved, now);
 
         } catch (DataIntegrityViolationException e) {
-            // Two identical requests at the same time: the loser of the race gets the winner's payment
+            // Two identical requests at the same time: the loser of the race gets the
+            // winner's payment
             Optional<PaymentRequest> winner = repository.findByMerchantIdAndIdempotencyKey(merchantId, key);
             if (winner.isPresent()) {
                 return replay(winner.get(), fingerprint);
@@ -110,14 +122,18 @@ public class PaymentRequestService {
 
     @Transactional(readOnly = true)
     public PaymentDto get(Long merchantId, String rawReference) {
-        // Looked up by reference AND merchant: another merchant's payment looks like it does not exist
+        // Looked up by reference AND merchant: another merchant's payment looks like it
+        // does not exist
         PaymentRequest payment = repository
                 .findByReferenceAndMerchantId(normalizeReference(rawReference), merchantId)
                 .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
         return toMerchantDto(payment, Instant.now());
     }
 
-    /** Newest first. A payment whose time is up shows as EXPIRED right away, but the status filter only sees it once the job has run. */
+    /**
+     * Newest first. A payment whose time is up shows as EXPIRED right away, but the
+     * status filter only sees it once the job has run.
+     */
     @Transactional(readOnly = true)
     public PageResponse<PaymentDto> list(Long merchantId, PaymentStatus status, int page, int size) {
         if (page < 0 || size < 1) {
@@ -154,7 +170,10 @@ public class PaymentRequestService {
                 p.effectiveStatus(Instant.now()), p.getExpiresAt(), p.getReturnUrl());
     }
 
-    /** A clear error before the customer's PIN is checked. The binding check happens again under a lock. */
+    /**
+     * A clear error before the customer's PIN is checked. The binding check happens
+     * again under a lock.
+     */
     @Transactional(readOnly = true)
     public void requirePayable(String rawReference) {
         findByReference(rawReference).requirePayable(Instant.now());
@@ -171,9 +190,22 @@ public class PaymentRequestService {
 
     // ------------------------------------------------------------ housekeeping
 
-    @Transactional
+    /**
+     * Marks payments whose time is up as EXPIRED and queues their webhook events
+     * (up to 500 per run).
+     */
     public int expireStale() {
-        return repository.expireStale(Instant.now());
+        int expired = 0;
+        for (String reference : repository.findStaleReferences(Instant.now(), PageRequest.of(0, 500))) {
+            try {
+                if (expiry.expire(reference)) {
+                    expired++;
+                }
+            } catch (RuntimeException e) {
+                log.error("Could not expire payment {}", reference, e); // one bad row must not block the others
+            }
+        }
+        return expired;
     }
 
     // ------------------------------------------------------------ helpers
@@ -215,9 +247,11 @@ public class PaymentRequestService {
     private PaymentDto toMerchantDto(PaymentRequest p, Instant now) {
         PaymentStatus effective = p.effectiveStatus(now);
         String checkoutUrl = effective == PaymentStatus.CREATED
-                ? props.checkoutBaseUrl() + "/" + p.getReference() : null;
+                ? props.checkoutBaseUrl() + "/" + p.getReference()
+                : null;
         return new PaymentDto(p.getReference(), p.getOrderId(), p.getDescription(), p.getAmount(),
-                p.getFeeAmount(), p.getNetAmount(), p.getRefundedAmount(), p.getCurrency(), effective, checkoutUrl, p.getReturnUrl(),
+                p.getFeeAmount(), p.getNetAmount(), p.getRefundedAmount(), p.getCurrency(), effective, checkoutUrl,
+                p.getReturnUrl(),
                 p.getExpiresAt(), p.getPaidAt(), p.getCancelledAt(), p.getCreatedAt());
     }
 }

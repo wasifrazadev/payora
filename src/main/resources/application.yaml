@@ -65,3 +65,8 @@ app:
     checkout-base-url: ${CHECKOUT_BASE_URL:http://localhost:3000/pay}
     allow-insecure-return-urls: true      # set to true only in development (allows http://localhost)
     expiry-job-enabled: true
+  webhook:
+    allow-local-targets: true        # true only in development: allows http and localhost targets
+    delivery-job-enabled: true
+    delivery-interval-ms: 5000
+    encryption-key: ${WEBHOOK_ENCRYPTION_KEY}   # development only

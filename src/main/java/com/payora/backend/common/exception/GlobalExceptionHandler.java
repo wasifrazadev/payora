@@ -80,7 +80,8 @@ public class GlobalExceptionHandler {
                 "uq_cards_active_card", ErrorCode.CARD_ALREADY_LINKED,
                 "uq_transactions_idempotency", ErrorCode.REQUEST_IN_PROGRESS,
                 "uq_merchants_owner", ErrorCode.MERCHANT_ALREADY_EXISTS,
-                "uq_merchants_business_name", ErrorCode.BUSINESS_NAME_TAKEN
+                "uq_merchants_business_name", ErrorCode.BUSINESS_NAME_TAKEN,
+                "uq_webhook_endpoints_merchant", ErrorCode.CONCURRENT_UPDATE
         );
 
         // Custom Exception

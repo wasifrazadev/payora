@@ -15,6 +15,8 @@ import com.payora.backend.paymentrequest.PaymentRequest;
 import com.payora.backend.paymentrequest.PaymentRequestRepository;
 import com.payora.backend.refund.dto.RefundDto;
 import com.payora.backend.transaction.Transaction;
+import com.payora.backend.webhook.WebhookEventPublisher;
+import com.payora.backend.webhook.WebhookEventType;
 
 @Service
 public class RefundSettlementService {
@@ -23,13 +25,17 @@ public class RefundSettlementService {
     private final RefundRepository refunds;
     private final MerchantService merchantService;
     private final LedgerService ledger;
+    private final WebhookEventPublisher webhooks;
 
-    public RefundSettlementService(PaymentRequestRepository payments, RefundRepository refunds,
-                                   MerchantService merchantService, LedgerService ledger) {
+    public RefundSettlementService(
+        PaymentRequestRepository payments, RefundRepository refunds,
+        MerchantService merchantService, LedgerService ledger, WebhookEventPublisher webhooks
+    ) {
         this.payments = payments;
         this.refunds = refunds;
         this.merchantService = merchantService;
         this.ledger = ledger;
+        this.webhooks = webhooks;
     }
 
     @Transactional
@@ -68,7 +74,8 @@ public class RefundSettlementService {
         Transaction txn = ledger.recordRefund(merchantService.getOwnerId(merchantId), payment.getPaidBy(),
                 merchantId, amount, transactionKey, fingerprint);
 
-        return RefundDto.from(refunds.save(
-                Refund.create(payment, txn, amount, reason, idempotencyKey, fingerprint)));
+        Refund saved = refunds.save(Refund.create(payment, txn, amount, reason, idempotencyKey, fingerprint));
+        webhooks.publish(merchantId, WebhookEventType.REFUND_CREATED, RefundEvents.created(saved, payment));
+        return RefundDto.from(saved);
     }
 }

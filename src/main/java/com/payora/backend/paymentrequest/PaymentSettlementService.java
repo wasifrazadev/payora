@@ -12,6 +12,8 @@ import com.payora.backend.merchant.MerchantService;
 import com.payora.backend.payment.LedgerService;
 import com.payora.backend.transaction.Transaction;
 import com.payora.backend.transaction.TransactionType;
+import com.payora.backend.webhook.WebhookEventPublisher;
+import com.payora.backend.webhook.WebhookEventType;
 
 @Service
 public class PaymentSettlementService {
@@ -19,13 +21,16 @@ public class PaymentSettlementService {
     private final PaymentRequestRepository repository;
     private final MerchantService merchantService;
     private final LedgerService ledger;
+    private final WebhookEventPublisher webhooks;
 
     public PaymentSettlementService(
-        PaymentRequestRepository repository, MerchantService merchantService, LedgerService ledger
+        PaymentRequestRepository repository, MerchantService merchantService, 
+        LedgerService ledger, WebhookEventPublisher webhooks
     ) {
         this.repository = repository;
         this.merchantService = merchantService;
         this.ledger = ledger;
+        this.webhooks = webhooks;
     }
 
     @Transactional
@@ -59,6 +64,7 @@ public class PaymentSettlementService {
         Transaction txn = ledger.recordPayment(payerId, merchantId, payment.getAmount(),
                 payment.getFeeAmount(), payment.getNetAmount(), idempotencyKey, fingerprint);
         payment.markPaid(payerId, txn.getId(), now);
+        webhooks.publish(merchantId, WebhookEventType.PAYMENT_SUCCEEDED, PaymentEvents.succeeded(payment));
         return txn;
     }
 }
