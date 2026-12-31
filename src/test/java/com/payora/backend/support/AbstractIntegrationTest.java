@@ -52,6 +52,10 @@ import com.payora.backend.transaction.dto.TransactionItemDto;
 import com.payora.backend.transaction.dto.TransactionResponseDto;
 import com.payora.backend.user.dto.UserResponseDto;
 import com.payora.backend.wallet.WalletService;
+import com.payora.backend.webhook.WebhookDeliveryService;
+import com.payora.backend.webhook.WebhookEndpointService;
+import com.payora.backend.webhook.WebhookEventService;
+import com.payora.backend.webhook.dto.ConfigureWebhookRequest;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -105,6 +109,9 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected PaymentRequestService paymentRequestService;
     @Autowired protected CheckoutService checkoutService;
     @Autowired protected RefundService refundService;
+    @Autowired protected WebhookEndpointService webhookEndpointService;
+    @Autowired protected WebhookEventService webhookEventService;
+    @Autowired protected WebhookDeliveryService webhookDeliveryService;
     @Autowired protected JdbcTemplate jdbc;
 
     // ------------------------------------------------------------------ helpers
@@ -248,5 +255,24 @@ public abstract class AbstractIntegrationTest {
         PaymentDto payment = createPayment(merchantOwner, amount);
         pay(customer, payment.reference());
         return payment;
+    }
+
+    /** Returns the signing secret. */
+    protected String configureWebhook(TestUser owner, String url) {
+        return webhookEndpointService.configure(owner.id(), new ConfigureWebhookRequest(url, true, PIN)).signingSecret();
+    }
+
+    protected long eventCount(TestUser owner, String type) {
+        return scalar("SELECT count(*) FROM webhook_events WHERE merchant_id = ? AND type = ?", merchantIdOf(owner), type);
+    }
+
+    protected String latestEventId(TestUser owner) {
+        return jdbc.queryForObject("SELECT event_id FROM webhook_events WHERE merchant_id = ? ORDER BY id DESC LIMIT 1",
+                String.class, merchantIdOf(owner));
+    }
+
+    /** The delivery worker takes every due event in the database, so webhook tests start from an empty outbox. */
+    protected void clearWebhookEvents() {
+        jdbc.update("DELETE FROM webhook_events");
     }
 }

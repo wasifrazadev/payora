@@ -123,4 +123,18 @@ class PaymentRequestTest {
         assertError(ErrorCode.PAYMENT_ALREADY_PAID, () -> p.requirePayable(now));
         assertError(ErrorCode.PAYMENT_NOT_CANCELLABLE, () -> p.cancel(now));
     }
+
+    @Test
+    void markExpired_worksOnlyWhenTheTimeIsUp() {
+        PaymentRequest open = payment(now.plusSeconds(600));
+        assertThatThrownBy(() -> open.markExpired(now)).isInstanceOf(IllegalStateException.class);
+
+        PaymentRequest stale = payment(now.minusSeconds(1));
+        stale.markExpired(now);
+        assertThat(stale.getStatus()).isEqualTo(PaymentStatus.EXPIRED);
+
+        PaymentRequest paid = payment(now.plusSeconds(600));
+        paid.markPaid(7, 99L, now);
+        assertThatThrownBy(() -> paid.markExpired(now.plusSeconds(1000))).isInstanceOf(IllegalStateException.class);
+    }
 }
