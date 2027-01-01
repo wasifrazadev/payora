@@ -227,7 +227,7 @@ public class LedgerService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Transaction recordPayment(Integer payerId, Long merchantId, BigDecimal amount, BigDecimal fee,
-                BigDecimal net, String idempotencyKey, String fingerprint) {
+                BigDecimal net, String idempotencyKey, String fingerprint, Long virtualCardId) {
 
         Long payerWalletId = wallets.findIdByUserId(payerId)
                 .orElseThrow(() -> new AppException(ErrorCode.WALLET_NOT_FOUND));
@@ -255,7 +255,8 @@ public class LedgerService {
         enforceDailyLimit(payerId, SPENDING_TYPES, amount, limits.dailyTransfer(), payer.getCurrency(), "spend");
 
         Transaction txn = transactions.save(Transaction.pendingPayment(
-                payerId, merchantId, amount, payer.getCurrency(), idempotencyKey, fingerprint));
+                payerId, merchantId, amount, payer.getCurrency(), idempotencyKey, fingerprint, virtualCardId
+        ));
 
         List<Leg> legs = new ArrayList<>();
         legs.add(new Leg(payerWalletId, EntryDirection.DEBIT, amount));

@@ -110,6 +110,18 @@ public enum ErrorCode {
     WEBHOOK_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Webhook event not found"),
     INVALID_WEBHOOK_STATE(HttpStatus.CONFLICT, "This event cannot be resent right now"),
 
+    // virtual cards
+    VIRTUAL_CARD_NOT_FOUND(HttpStatus.NOT_FOUND, "Card not found"),
+    VIRTUAL_CARD_LIMIT_REACHED(HttpStatus.BAD_REQUEST, "You have reached the maximum number of Payora cards. Cancel one to create another"),
+    VIRTUAL_CARD_FROZEN(HttpStatus.FORBIDDEN, "This card is frozen"),
+    INVALID_VIRTUAL_CARD_STATE(HttpStatus.CONFLICT, "This action is not allowed in the card's current state"),
+    CARD_DETAILS_INVALID(HttpStatus.PAYMENT_REQUIRED, "The card details are incorrect"),
+    CARD_TEMPORARILY_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "This card is temporarily locked after too many incorrect attempts"),
+    TOO_MANY_CARD_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS,
+            "Too many incorrect card attempts for this payment. Pay from your wallet or ask the merchant for a new payment"),
+    CARD_PER_TRANSACTION_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "This amount is above the card's per-payment limit"),
+    CARD_DAILY_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "This payment is above the card's daily limit"),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again later");
 

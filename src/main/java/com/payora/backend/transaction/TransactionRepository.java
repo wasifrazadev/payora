@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -32,4 +34,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
         @Param("statuses") Collection<TransactionStatus> statuses,
         @Param("since") Instant since
     );
+
+    @Query("""
+        select sum(t.amount) from Transaction t
+        where t.virtualCardId = :cardId and t.status in :statuses and t.createdAt >= :since
+    """)
+    BigDecimal sumByVirtualCardSince(
+        @Param("cardId") Long cardId,
+        @Param("statuses") Collection<TransactionStatus> statuses,
+        @Param("since") Instant since
+    );
+    Page<Transaction> findByVirtualCardId(Long virtualCardId, Pageable pageable);
 }

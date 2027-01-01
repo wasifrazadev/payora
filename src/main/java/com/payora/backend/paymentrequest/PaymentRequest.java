@@ -81,6 +81,9 @@ public class PaymentRequest {
     @Column(name = "refunded_amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal refundedAmount = BigDecimal.ZERO;
 
+    @Column(name = "card_attempts", nullable = false)
+    private int cardAttempts;
+
     protected PaymentRequest() {
     }
 
@@ -145,7 +148,10 @@ public class PaymentRequest {
         this.transactionId = transactionId;
     }
 
-    /** Called by the expiry worker, under the payment's row lock, once the time is up. */
+    /**
+     * Called by the expiry worker, under the payment's row lock, once the time is
+     * up.
+     */
     public void markExpired(Instant now) {
         if (status != PaymentStatus.CREATED || expiresAt.isAfter(now)) {
             throw new IllegalStateException("Payment " + reference + " cannot be expired now");
@@ -264,5 +270,14 @@ public class PaymentRequest {
 
     public BigDecimal getRefundableAmount() {
         return amount.subtract(refundedAmount);
+    }
+
+    /** One wrong card guess against this payment. */
+    public void registerCardFailure() {
+        cardAttempts++;
+    }
+
+    public int getCardAttempts() {
+        return cardAttempts;
     }
 }

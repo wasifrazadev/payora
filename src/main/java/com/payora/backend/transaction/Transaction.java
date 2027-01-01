@@ -79,6 +79,9 @@ public class Transaction {
     @Column(length = 100, updatable = false)
     private String note;
 
+    @Column(name = "virtual_card_id", updatable = false)
+    private Long virtualCardId;
+
     protected Transaction() {
     }
 
@@ -147,7 +150,7 @@ public class Transaction {
     }
 
     public static Transaction pendingPayment(Integer payerId, Long merchantId, BigDecimal amount, String currency,
-            String idempotencyKey, String fingerprint) {
+            String idempotencyKey, String fingerprint, Long virtualCardId) {
         Transaction t = new Transaction();
         t.reference = generateReference();
         t.type = TransactionType.PAYMENT;
@@ -158,6 +161,7 @@ public class Transaction {
         t.merchantId = merchantId;
         t.idempotencyKey = idempotencyKey;
         t.requestFingerprint = fingerprint;
+        t.virtualCardId = virtualCardId; // null when the payment came from the wallet
         return t;
     }
 
@@ -273,5 +277,9 @@ public class Transaction {
 
     public String getNote() {
         return note;
+    }
+
+    public Long getVirtualCardId() { 
+        return virtualCardId; 
     }
 }

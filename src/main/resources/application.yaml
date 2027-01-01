@@ -68,5 +68,15 @@ app:
   webhook:
     allow-local-targets: true        # true only in development: allows http and localhost targets
     delivery-job-enabled: true
-    delivery-interval-ms: 5000
+    delivery-interval-ms: 15000
     encryption-key: ${WEBHOOK_ENCRYPTION_KEY}   # development only
+  vcard:
+    max-cards-per-user: 3
+    validity-years: 3
+    max-failed-attempts: 5
+    lock-minutes: 30
+    max-attempts-per-payment: 10
+    default-per-transaction-limit: 20000.00
+    default-daily-limit: 50000.00
+    encryption-key: ${VCARD_ENCRYPTION_KEY}   # development only
+    hmac-key: ${VCARD_HMAC_KEY}   

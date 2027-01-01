@@ -28,4 +28,7 @@ app:
     connect-timeout-seconds: 2
     response-timeout-seconds: 2
     total-timeout-seconds: 4
+  vcard:
+    encryption-key: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+    hmac-key: test-only-vcard-hmac-key-0123456789abcdef
 

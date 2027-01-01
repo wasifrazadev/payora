@@ -62,7 +62,7 @@ public class PaymentSettlementService {
         }
 
         Transaction txn = ledger.recordPayment(payerId, merchantId, payment.getAmount(),
-                payment.getFeeAmount(), payment.getNetAmount(), idempotencyKey, fingerprint);
+                payment.getFeeAmount(), payment.getNetAmount(), idempotencyKey, fingerprint, null);
         payment.markPaid(payerId, txn.getId(), now);
         webhooks.publish(merchantId, WebhookEventType.PAYMENT_SUCCEEDED, PaymentEvents.succeeded(payment));
         return txn;

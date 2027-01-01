@@ -85,6 +85,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+                        // A customer can open a checkout page and pay with a Payora card without logging in
+                        .requestMatchers(HttpMethod.GET, "/api/v1/checkout/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/checkout/*/pay-card").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
 

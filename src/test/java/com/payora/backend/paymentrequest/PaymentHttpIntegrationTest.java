@@ -116,8 +116,10 @@ class PaymentHttpIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.data.code").value("INVALID_API_KEY"));
 
-        // an API key does not work on the checkout endpoints
-        mvc.perform(get("/api/v1/checkout/" + payment.reference()).header(AUTHORIZATION, apiKey))
+        // an API key does not work on the checkout endpoints that need a user
+        mvc.perform(post("/api/v1/checkout/" + payment.reference() + "/pay")
+                .header(AUTHORIZATION, apiKey).header("Idempotency-Key", newKey())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"pin\": \"" + PIN + "\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.data.code").value("INVALID_TOKEN"));
     }

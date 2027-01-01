@@ -3,11 +3,11 @@ package com.payora.backend.paymentrequest;
 import com.payora.backend.webhook.JsonObject;
 
 /** The "data" part of payment webhooks. Amounts travel as strings, like in the REST API. */
-final class PaymentEvents {
+public final class PaymentEvents {
 
     private PaymentEvents() {}
 
-    static JsonObject succeeded(PaymentRequest p) {
+    public static JsonObject succeeded(PaymentRequest p) {
         return new JsonObject()
                 .string("reference", p.getReference())
                 .string("orderId", p.getOrderId())
